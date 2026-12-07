@@ -65,7 +65,7 @@ remove_packages() {
 remove_directories() {
     local selected_dirs_file=$1
     while read -r dir; do
-        pattern="$HOME/.config/$dir*"        
+        pattern="$HOME/.config/$dir*"
         # Loop through directories matching the pattern
         for dir_to_remove in $pattern; do
             if [ -d "$dir_to_remove" ]; then
@@ -114,7 +114,7 @@ packages=(
     "slurp" "screenshot tool" "off"
     "swappy" "screenshot tool" "off"
     "swaync" "notification agent" "off"
-    "swww" "wallpaper engine" "off"
+    "awww" "wallpaper engine" "off"
     "thunar" "File Manager" "off"
     "thunar-archive-plugin" "Archive Plugin" "off"
     "thunar-volman" "Volume Management" "off"
@@ -150,7 +150,7 @@ directories=(
     "Thunar" "Thunar file manager configuration" "off"
     "wallust" "wallust (color pallete) configuration" "off"
     "waybar" "waybar configuration" "off"
-    "wlogout" "wlogout (logout menu) configuration" "off"    
+    "wlogout" "wlogout (logout menu) configuration" "off"
 )
 
 # Loop for package selection until user selects something or cancels

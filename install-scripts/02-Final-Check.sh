@@ -5,6 +5,7 @@
 
 packages=(
   alacritty
+  awww
   discord
   vivaldi
   element-desktop
@@ -18,7 +19,6 @@ packages=(
   rofi-wayland
   imagemagick
   swaync
-  swww
   wallust
   waybar
   wl-clipboard

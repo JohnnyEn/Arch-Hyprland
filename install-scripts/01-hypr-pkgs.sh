@@ -13,6 +13,7 @@ Extra=(
 
 hypr_package=(
   #aylurs-gtk-shell
+  awww
   bc
   cliphist
   curl
@@ -42,7 +43,6 @@ hypr_package=(
   slurp
   swappy
   swaync
-  swww
   unzip # needed later
   wallust
   waybar
