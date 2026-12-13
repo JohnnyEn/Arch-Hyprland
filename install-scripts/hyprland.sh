@@ -33,7 +33,7 @@ if command -v Hyprland >/dev/null 2>&1; then
 else
   printf "$INFO - Hyprland not found. ${SKY_BLUE} Installing Hyprland...${RESET}\n"
   for HYPRLAND in "${hypr[@]}"; do
-    install_package "$HYPRLAND" "$LOG"
+    install_package "$HYPRLAND" "$LOG" || exit $?
   done
 fi
 
@@ -42,7 +42,7 @@ printf "${NOTE} - Installing ${SKY_BLUE}other Hyprland-eco packages${RESET} ....
 for HYPR in "${hypr_eco[@]}"; do
   if ! command -v "$HYPR" >/dev/null 2>&1; then
     printf "$INFO - ${YELLOW}$HYPR${RESET} not found. Installing ${YELLOW}$HYPR...${RESET}\n"
-    install_package "$HYPR" "$LOG"
+    install_package "$HYPR" "$LOG" || exit $?
   else
     printf "$NOTE - ${YELLOW} $HYPR is already installed.${RESET} No action required.\n"
   fi

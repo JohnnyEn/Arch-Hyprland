@@ -33,7 +33,7 @@ show_progress() {
                       "○○○○○●○○○○" "○○○○○○●○○○" "○○○○○○○●○○" "○○○○○○○○●○" "○○○○○○○○○●") 
     local i=0
 
-    tput civis 
+    tput civis || true
     printf "\r${NOTE} Installing ${YELLOW}%s${RESET} ..." "$package_name"
 
     while ps -p $pid &> /dev/null; do
@@ -42,73 +42,54 @@ show_progress() {
         sleep 0.3  
     done
 
-    printf "\r${NOTE} Installing ${YELLOW}%s${RESET} ... Done!%-20s \n" "$package_name" ""
-    tput cnorm  
+    printf "\n"
+    tput cnorm || true
 }
 
 
 
-# Function to install packages with pacman
+# Run the package manager and verify the resulting package state.
+install_package_with() {
+  local package="$1" log="$2" pid status
+  shift 2
+
+  stdbuf -oL "$@" -S --noconfirm "$package" >>"$log" 2>&1 &
+  pid=$!
+  show_progress "$pid" "$package"
+  if wait "$pid" && pacman -Q "$package" >/dev/null 2>&1; then
+    printf '%s Installed %s.\n' "$OK" "$package" | tee -a "$log"
+  else
+    status=$?
+    printf '%s Could not install %s (exit %s). See %s\n' "$ERROR" "$package" "$status" "$log" | tee -a "$log" >&2
+    return "$status"
+  fi
+}
+
 install_package_pacman() {
-  # Check if package is already installed
-  if pacman -Q "$1" &>/dev/null ; then
-    echo -e "${INFO} ${MAGENTA}$1${RESET} is already installed. Skipping..."
+  if pacman -Q "$1" >/dev/null 2>&1; then
+    printf '%s %s is already installed.\n' "$INFO" "$1"
   else
-    # Run pacman and redirect all output to a log file
-    (
-      stdbuf -oL sudo pacman -S --noconfirm "$1" 2>&1
-    ) >> "$LOG" 2>&1 &
-    PID=$!
-    show_progress $PID "$1" 
-
-    # Double check if package is installed
-    if pacman -Q "$1" &>/dev/null ; then
-      echo -e "${OK} Package ${YELLOW}$1${RESET} has been successfully installed!"
-    else
-      echo -e "\n${ERROR} ${YELLOW}$1${RESET} failed to install. Please check the $LOG. You may need to install manually."
-    fi
+    install_package_with "$1" "$2" sudo pacman
   fi
 }
 
-ISAUR=$(command -v yay || command -v paru)
-# Function to install packages with either yay or paru
+ISAUR="$(command -v yay || command -v paru || true)"
+
 install_package() {
-  if $ISAUR -Q "$1" &>> /dev/null ; then
-    echo -e "${INFO} ${MAGENTA}$1${RESET} is already installed. Skipping..."
+  if pacman -Q "$1" >/dev/null 2>&1; then
+    printf '%s %s is already installed.\n' "$INFO" "$1"
   else
-    (
-      stdbuf -oL $ISAUR -S --noconfirm "$1" 2>&1
-    ) >> "$LOG" 2>&1 &
-    PID=$!
-    show_progress $PID "$1"  
-    
-    # Double check if package is installed
-    if $ISAUR -Q "$1" &>> /dev/null ; then
-      echo -e "${OK} Package ${YELLOW}$1${RESET} has been successfully installed!"
-    else
-      # Something is missing, exiting to review log
-      echo -e "\n${ERROR} ${YELLOW}$1${RESET} failed to install :( , please check the install.log. You may need to install manually! Sorry I have tried :("
-    fi
+    install_package_f "$1" "$2"
   fi
 }
 
-# Function to just install packages with either yay or paru without checking if installed
 install_package_f() {
-  (
-    stdbuf -oL $ISAUR -S --noconfirm "$1" 2>&1
-  ) >> "$LOG" 2>&1 &
-  PID=$!
-  show_progress $PID "$1"  
-
-  # Double check if package is installed
-  if $ISAUR -Q "$1" &>> /dev/null ; then
-    echo -e "${OK} Package ${YELLOW}$1${RESET} has been successfully installed!"
-  else
-    # Something is missing, exiting to review log
-    echo -e "\n${ERROR} ${YELLOW}$1${RESET} failed to install :( , please check the install.log. You may need to install manually! Sorry I have tried :("
+  if [[ -z "$ISAUR" ]]; then
+    printf '%s No AUR helper available to install %s. See %s\n' "$ERROR" "$1" "$2" | tee -a "$2" >&2
+    return 1
   fi
+  install_package_with "$1" "$2" "$ISAUR"
 }
-
 
 # Function for removing packages
 uninstall_package() {
@@ -117,9 +98,7 @@ uninstall_package() {
   # Checking if package is installed
   if pacman -Qi "$pkg" &>/dev/null; then
     echo -e "${NOTE} removing $pkg ..."
-    sudo pacman -R --noconfirm "$pkg" 2>&1 | tee -a "$LOG" | grep -v "error: target not found"
-    
-    if ! pacman -Qi "$pkg" &>/dev/null; then
+    if sudo pacman -R --noconfirm "$pkg" 2>&1 | tee -a "$LOG" && ! pacman -Qi "$pkg" &>/dev/null; then
       echo -e "\e[1A\e[K${OK} $pkg removed."
     else
       echo -e "\e[1A\e[K${ERROR} $pkg Removal failed. No actions required."

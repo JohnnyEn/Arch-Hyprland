@@ -7,16 +7,19 @@
 # and also, ensure that packages are present in AUR and official Arch Repo
 
 fonts=(
-  adobe-source-code-pro-fonts 
+  noto-fonts
   noto-fonts-emoji
-  otf-font-awesome 
+  otf-font-awesome
+  ttf-jetbrains-mono-nerd
+)
+
+optional_fonts=(
+  adobe-source-code-pro-fonts
   ttf-droid 
   ttf-fira-code
   ttf-fantasque-nerd
   ttf-jetbrains-mono 
-  ttf-jetbrains-mono-nerd
   ttf-victor-mono
-  noto-fonts
 )
 
 ## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
@@ -42,7 +45,12 @@ LOG="Install-Logs/install-$(date +%d-%H%M%S)_fonts.log"
 printf "\n%s - Installing necessary ${SKY_BLUE}fonts${RESET}.... \n" "${NOTE}"
 
 for PKG1 in "${fonts[@]}"; do
-  install_package "$PKG1" "$LOG"
+  install_package "$PKG1" "$LOG" || exit $?
+done
+
+for package in "${optional_fonts[@]}"; do
+  install_package "$package" "$LOG" ||
+    printf '%s Optional font %s could not be installed. See %s\n' "$WARN" "$package" "$LOG" | tee -a "$LOG" >&2
 done
 
 printf "\n%.0s" {1..2}

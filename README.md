@@ -123,11 +123,21 @@ sh <(curl -L https://raw.githubusercontent.com/JaKooLit/Arch-Hyprland/main/auto-
 - clone this repo (latest commit only) to reduce file size download by using git. Change directory, make executable and run the script
 
 ```bash
-git clone --depth=1 https://github.com/JaKooLit/Arch-Hyprland.git ~/Arch-Hyprland
+git clone --depth=1 https://github.com/JohnnyEn/Arch-Hyprland.git ~/Arch-Hyprland
 cd ~/Arch-Hyprland
 chmod +x install.sh
 ./install.sh
 ```
+
+Select the dotfiles option to install the pinned revision from `JohnnyEn/Hyprland-Dots`.
+For local development, point the installer at the root of a Git checkout containing `copy.sh`.
+
+```sh
+HYPRLAND_DOTS_DIR=/absolute/path/to/Hyprland-Dots ./install.sh
+```
+
+The installer uses a temporary copy of the local files, including uncommitted changes.
+See `Install-Logs/` for installation and dotfiles logs.
 
 ### 💥 💥 UNINSTALL SCRIPT / Removal of Config Files
 

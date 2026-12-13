@@ -2,6 +2,8 @@
 # 💫 https://github.com/JaKooLit 💫 #
 # pacman adding up extra-spices #
 
+set -o pipefail
+
 ## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
@@ -53,6 +55,6 @@ echo -e "${CAT} ${MAGENTA}Pacman.conf${RESET} spicing up completed ${RESET}" 2>&
 
 # updating pacman.conf
 printf "\n%s - ${SKY_BLUE}Synchronizing Pacman Repo${RESET}\n" "${INFO}"
-sudo pacman -Sy
+sudo pacman -Sy 2>&1 | tee -a "$LOG" || exit $?
 
 printf "\n%.0s" {1..2}

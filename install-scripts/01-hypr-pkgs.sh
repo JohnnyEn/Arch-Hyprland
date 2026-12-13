@@ -2,6 +2,8 @@
 # 💫 https://github.com/JaKooLit 💫 #
 # Hyprland Packages #
 
+set -o pipefail
+
 # edit your packages desired here.
 # WARNING! If you remove packages here, dotfiles may not work properly.
 # and also, ensure that packages are present in AUR and official Arch Repo
@@ -23,14 +25,12 @@ hypr_package=(
   hyprpolkitagent
   imagemagick
   inxi
-  joplin-desktop
   jq
   kitty
   kvantum
   libspng
   nano
   network-manager-applet
-  novelwriter
   pamixer
   pavucontrol
   playerctl
@@ -51,12 +51,14 @@ hypr_package=(
   wlogout
   xdg-user-dirs
   xdg-utils
-  xmind
   yad
 )
 
 # the following packages can be deleted. however, dotfiles may not work properly
 hypr_package_2=(
+  joplin-desktop
+  novelwriter
+  xmind
   brightnessctl
   btop
   cava
@@ -108,14 +110,11 @@ LOG="Install-Logs/install-$(date +%d-%H%M%S)_hypr-pkgs.log"
 overall_failed=0
 printf "\n%s - ${SKY_BLUE}Removing some packages${RESET} as it conflicts with KooL's Hyprland Dots \n" "${NOTE}"
 for PKG in "${uninstall[@]}"; do
-  uninstall_package "$PKG" 2>&1 | tee -a "$LOG"
-  if [ $? -ne 0 ]; then
-    overall_failed=1
-  fi
+  uninstall_package "$PKG" 2>&1 | tee -a "$LOG" || overall_failed=1
 done
 
 if [ $overall_failed -ne 0 ]; then
-  echo -e "${ERROR} Some packages failed to uninstall. Please check the log."
+  printf '%s Some packages could not be removed. See %s\n' "$WARN" "$LOG" | tee -a "$LOG" >&2
 fi
 
 printf "\n%.0s" {1..1}
@@ -123,8 +122,13 @@ printf "\n%.0s" {1..1}
 # Installation of main components
 printf "\n%s - Installing ${SKY_BLUE}KooL's Hyprland necessary packages${RESET} .... \n" "${NOTE}"
 
-for PKG1 in "${hypr_package[@]}" "${hypr_package_2[@]}" "${Extra[@]}"; do
-  install_package "$PKG1" "$LOG"
+for package in "${hypr_package[@]}"; do
+  install_package "$package" "$LOG" || exit $?
+done
+
+for package in "${hypr_package_2[@]}" "${Extra[@]}"; do
+  install_package "$package" "$LOG" ||
+    printf '%s Optional package %s could not be installed. See %s\n' "$WARN" "$package" "$LOG" | tee -a "$LOG" >&2
 done
 
 printf "\n%.0s" {1..2}

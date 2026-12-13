@@ -1,4 +1,6 @@
 #!/bin/bash
+
+set -o pipefail
 # 💫 https://github.com/JaKooLit 💫 #
 # Yay AUR Helper #
 # NOTE: If paru is already installed, yay will not be installed #
@@ -42,11 +44,9 @@ if [ -d "$pkg" ]; then
     rm -rf "$pkg"
 fi
   git clone https://aur.archlinux.org/$pkg.git || { printf "%s - Failed to clone ${YELLOW}$pkg${RESET} from AUR\n" "${ERROR}"; exit 1; }
-  cd $pkg || { printf "%s - Failed to enter $pkg directory\n" "${ERROR}"; exit 1; }
-  makepkg -si --noconfirm 2>&1 | tee -a "$LOG" || { printf "%s - Failed to install ${YELLOW}$pkg${RESET} from AUR\n" "${ERROR}"; exit 1; }
+  cd "$pkg" || { printf "%s - Failed to enter $pkg directory\n" "${ERROR}"; exit 1; }
+  makepkg -si --noconfirm 2>&1 | tee -a "../$LOG" || { printf "%s - Failed to install ${YELLOW}$pkg${RESET} from AUR\n" "${ERROR}"; exit 1; }
 
-  # moving install logs in to Install-Logs directory
-  mv install*.log ../Install-Logs/ || true   
   cd ..
 fi
 
@@ -54,6 +54,6 @@ fi
 printf "\n%s - Performing a full system update to avoid issues.... \n" "${NOTE}"
 ISAUR=$(command -v yay || command -v paru)
 
-$ISAUR -Syu --noconfirm 2>&1 | tee -a "$LOG" || { printf "%s - Failed to update system\n" "${ERROR}"; exit 1; }
+"$ISAUR" -Syu --noconfirm 2>&1 | tee -a "$LOG" || { printf "%s - Failed to update system\n" "${ERROR}"; exit 1; }
 
 printf "\n%.0s" {1..2}

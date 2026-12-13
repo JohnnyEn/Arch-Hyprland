@@ -1,6 +1,8 @@
 #!/bin/bash
 # https://github.com/JaKooLit
 
+set -o pipefail
+
 clear
 
 # Set some colors for output messages
@@ -19,10 +21,7 @@ BLUE="$(tput setaf 4)"
 SKY_BLUE="$(tput setaf 6)"
 RESET="$(tput sgr0)"
 
-# Create Directory for Install Logs
-if [ ! -d Install-Logs ]; then
-    mkdir Install-Logs
-fi
+mkdir -p Install-Logs || exit 1
 
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/01-Hyprland-Install-Scripts-$(date +%d-%H%M%S).log"
@@ -35,7 +34,7 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 # Check if PulseAudio package is installed
-if pacman -Qq | grep -qw '^pulseaudio$'; then
+if pacman -Q pulseaudio >/dev/null 2>&1; then
     echo "$ERROR PulseAudio is detected as installed. Uninstall it first or edit install.sh on line 211 (execute_script 'pipewire.sh')." | tee -a "$LOG"
     printf "\n%.0s" {1..2} 
     exit 1
@@ -47,11 +46,10 @@ if pacman -Q base-devel &> /dev/null; then
 else
     echo "$NOTE Install base-devel.........."
 
-    if sudo pacman -S --noconfirm base-devel; then
+    if sudo pacman -S --noconfirm base-devel 2>&1 | tee -a "$LOG"; then
         echo "👌 ${OK} base-devel has been installed successfully." | tee -a "$LOG"
     else
-        echo "❌ $ERROR base-devel not found nor cannot be installed."  | tee -a "$LOG"
-        echo "$ACTION Please install base-devel manually before running this script... Exiting" | tee -a "$LOG"
+        printf '%s Could not install required package base-devel. See %s\n' "$ERROR" "$LOG" | tee -a "$LOG" >&2
         exit 1
     fi
 fi
@@ -59,7 +57,10 @@ fi
 # install whiptails if detected not installed. Necessary for this version
 if ! command -v whiptail >/dev/null; then
     echo "${NOTE} - whiptail is not installed. Installing..." | tee -a "$LOG"
-    sudo pacman -S --noconfirm libnewt
+    if ! sudo pacman -S --noconfirm libnewt 2>&1 | tee -a "$LOG" || ! command -v whiptail >/dev/null; then
+        printf '%s Could not install whiptail (libnewt). See %s\n' "$ERROR" "$LOG" | tee -a "$LOG" >&2
+        exit 1
+    fi
     printf "\n%.0s" {1..1}
 fi
 
@@ -97,27 +98,40 @@ printf "\n%.0s" {1..1}
 # install pciutils if detected not installed. Necessary for detecting GPU
 if ! pacman -Qs pciutils > /dev/null; then
     echo "${NOTE} - pciutils is not installed. Installing..." | tee -a "$LOG"
-    sudo pacman -S --noconfirm pciutils
+    if ! sudo pacman -S --noconfirm pciutils 2>&1 | tee -a "$LOG"; then
+        printf '%s Could not install required package pciutils. See %s\n' "$ERROR" "$LOG" | tee -a "$LOG" >&2
+        exit 1
+    fi
     printf "\n%.0s" {1..1}
 fi
 
 # Path to the install-scripts directory
 script_directory=install-scripts
 
-# Function to execute a script if it exists and make it executable
+# A failed required step stops the installation before the reboot prompt.
 execute_script() {
-    local script="$1"
+    local script="$1" importance="${2:-required}" status
     local script_path="$script_directory/$script"
-    if [ -f "$script_path" ]; then
-        chmod +x "$script_path"
-        if [ -x "$script_path" ]; then
-            env "$script_path"
-        else
-            echo "Failed to make script '$script' executable."
-        fi
+    if [[ -f "$script_path" ]]; then
+        printf '%s Running %s\n' "$INFO" "$script" >>"$LOG"
+        bash -o pipefail "$script_path"
+        status=$?
     else
-        echo "Script '$script' not found in '$script_directory'."
+        printf '%s Missing installation script %s\n' "$ERROR" "$script_path" | tee -a "$LOG" >&2
+        status=1
     fi
+
+    if (( status == 0 )); then
+        return 0
+    fi
+    if [[ "$importance" == optional ]]; then
+        printf '%s Optional step %s failed (exit %s). See %s and step logs in Install-Logs/.\n' \
+            "$WARN" "$script" "$status" "$LOG" | tee -a "$LOG" >&2
+        return "$status"
+    fi
+    printf '%s Required step %s failed (exit %s). See %s and step logs in Install-Logs/.\n' \
+        "$ERROR" "$script" "$status" "$LOG" | tee -a "$LOG" >&2
+    exit "$status"
 }
 
 
@@ -385,57 +399,58 @@ for option in "${options[@]}"; do
                 exec "$0"  
             else
                 echo "${INFO} Installing and configuring ${SKY_BLUE}SDDM...${RESET}" | tee -a "$LOG"
-                execute_script "sddm.sh"
+                execute_script "sddm.sh" optional
             fi
             ;;
         nvidia)
             echo "${INFO} Configuring ${SKY_BLUE}nvidia stuff${RESET}" | tee -a "$LOG"
-            execute_script "nvidia.sh"
+            execute_script "nvidia.sh" optional
             ;;
         nouveau)
             echo "${INFO} blacklisting ${SKY_BLUE}nouveau${RESET}"
-            execute_script "nvidia_nouveau.sh" | tee -a "$LOG"
+            execute_script "nvidia_nouveau.sh" optional
             ;;
         gtk_themes)
             echo "${INFO} Installing ${SKY_BLUE}GTK themes...${RESET}" | tee -a "$LOG"
-            execute_script "gtk_themes.sh"
+            execute_script "gtk_themes.sh" optional
             ;;
         input_group)
             echo "${INFO} Adding user into ${SKY_BLUE}input group...${RESET}" | tee -a "$LOG"
-            execute_script "InputGroup.sh"
+            execute_script "InputGroup.sh" optional
             ;;
         quickshell)
             echo "${INFO} Installing ${SKY_BLUE}quickshell for Desktop Overview...${RESET}" | tee -a "$LOG"
-            execute_script "quickshell.sh"
+            execute_script "quickshell.sh" optional
             ;;
         xdph)
             echo "${INFO} Installing ${SKY_BLUE}xdg-desktop-portal-hyprland...${RESET}" | tee -a "$LOG"
-            execute_script "xdph.sh"
+            execute_script "xdph.sh" optional
             ;;
         bluetooth)
             echo "${INFO} Configuring ${SKY_BLUE}Bluetooth...${RESET}" | tee -a "$LOG"
-            execute_script "bluetooth.sh"
+            execute_script "bluetooth.sh" optional
             ;;
         thunar)
             echo "${INFO} Installing ${SKY_BLUE}Thunar file manager...${RESET}" | tee -a "$LOG"
-            execute_script "thunar.sh"
-            execute_script "thunar_default.sh"
+            if execute_script "thunar.sh" optional; then
+                execute_script "thunar_default.sh" optional
+            fi
             ;;
         sddm_theme)
             echo "${INFO} Downloading & Installing ${SKY_BLUE}Additional SDDM theme...${RESET}" | tee -a "$LOG"
-            execute_script "sddm_theme.sh"
+            execute_script "sddm_theme.sh" optional
             ;;
         zsh)
             echo "${INFO} Installing ${SKY_BLUE}zsh with Oh-My-Zsh...${RESET}" | tee -a "$LOG"
-            execute_script "zsh.sh"
+            execute_script "zsh.sh" optional
             ;;
         pokemon)
             echo "${INFO} Adding ${SKY_BLUE}Pokemon color scripts to terminal...${RESET}" | tee -a "$LOG"
-            execute_script "zsh_pokemon.sh"
+            execute_script "zsh_pokemon.sh" optional
             ;;
         rog)
             echo "${INFO} Installing ${SKY_BLUE}ROG laptop packages...${RESET}" | tee -a "$LOG"
-            execute_script "rog.sh"
+            execute_script "rog.sh" optional
             ;;
         dots)
             echo "${INFO} Installing pre-configured ${SKY_BLUE}KooL Hyprland dotfiles...${RESET}" | tee -a "$LOG"
@@ -450,7 +465,9 @@ done
 sleep 1
 # copy fastfetch config if arch.png is not present
 if [ ! -f "$HOME/.config/fastfetch/arch.png" ]; then
-    cp -r assets/fastfetch "$HOME/.config/"
+    if ! { mkdir -p "$HOME/.config" && cp -r assets/fastfetch "$HOME/.config/"; } 2>&1 | tee -a "$LOG"; then
+        printf '%s Could not copy the optional Fastfetch configuration. See %s\n' "$WARN" "$LOG" | tee -a "$LOG" >&2
+    fi
 fi
 
 clear
@@ -462,8 +479,7 @@ printf "\n%.0s" {1..1}
 
 # Check if hyprland or hyprland-git is installed
 if pacman -Q hyprland &> /dev/null || pacman -Q hyprland-git &> /dev/null; then
-    printf "\n ${OK} 👌 Hyprland is installed. However, some essential packages may not be installed. Please see above!"
-    printf "\n${CAT} Ignore this message if it states ${YELLOW}All essential packages${RESET} are installed as per above\n"
+    printf '\n%s Hyprland installation completed. Review any package warnings above.\n' "$OK" | tee -a "$LOG"
     sleep 2
     printf "\n%.0s" {1..2}
 
@@ -475,7 +491,10 @@ if pacman -Q hyprland &> /dev/null || pacman -Q hyprland-git &> /dev/null; then
 
     while true; do
         echo -n "${CAT} Would you like to reboot now? (y/n): "
-        read HYP
+        if ! read -r HYP; then
+            printf '\n'
+            break
+        fi
         HYP=$(echo "$HYP" | tr '[:upper:]' '[:lower:]')
 
         if [[ "$HYP" == "y" || "$HYP" == "yes" ]]; then
@@ -497,7 +516,7 @@ if pacman -Q hyprland &> /dev/null || pacman -Q hyprland-git &> /dev/null; then
     done
 else
     # Print error message if neither package is installed
-    printf "\n${WARN} Hyprland is NOT installed. Please check 00_CHECK-time_installed.log and other files in the Install-Logs/ directory..."
+    printf '\n%s Neither hyprland nor hyprland-git is installed. See %s and step logs in Install-Logs/.\n' "$ERROR" "$LOG" | tee -a "$LOG" >&2
     printf "\n%.0s" {1..3}
     exit 1
 fi

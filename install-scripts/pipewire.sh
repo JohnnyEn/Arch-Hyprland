@@ -2,18 +2,13 @@
 # 💫 https://github.com/JaKooLit 💫 #
 # Pipewire and Pipewire Audio Stuff #
 
+set -o pipefail
+
 pipewire=(
     pipewire
     wireplumber
     pipewire-audio
     pipewire-alsa
-    pipewire-pulse
-    sof-firmware
-)
-
-# added this as some reports script didnt install this.
-# basically force reinstall
-pipewire_2=(
     pipewire-pulse
 )
 
@@ -37,17 +32,16 @@ systemctl --user disable --now pulseaudio.socket pulseaudio.service >> "$LOG" 2>
 # Pipewire
 echo -e "${NOTE} Installing ${SKY_BLUE}Pipewire${RESET} Packages..."
 for PIPEWIRE in "${pipewire[@]}"; do
-    install_package "$PIPEWIRE" "$LOG"
+    install_package "$PIPEWIRE" "$LOG" || exit $?
 done
 
-for PIPEWIRE2 in "${pipewire_2[@]}"; do
-    install_package_pacman "$PIPEWIRE" "$LOG"
-done
+install_package sof-firmware "$LOG" ||
+    printf '%s Optional audio firmware sof-firmware could not be installed. See %s\n' "$WARN" "$LOG" | tee -a "$LOG" >&2
 
 echo -e "${NOTE} Activating Pipewire Services..."
 # Redirect systemctl output to log file
-systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service 2>&1 | tee -a "$LOG"
-systemctl --user enable --now pipewire.service 2>&1 | tee -a "$LOG"
+systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service 2>&1 | tee -a "$LOG" || exit $?
+systemctl --user enable --now pipewire.service 2>&1 | tee -a "$LOG" || exit $?
 
 echo -e "\n${OK} Pipewire Installation and services setup complete!" 2>&1 | tee -a "$LOG"
 

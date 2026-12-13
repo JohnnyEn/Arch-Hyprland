@@ -6,8 +6,12 @@ base=(
   base-devel
   archlinux-keyring
   findutils
-  limine
   alacritty
+  wtype
+)
+
+optional_base=(
+  limine
   discord
   gimp
   micro
@@ -16,7 +20,6 @@ base=(
   vivaldi
   yazi
   element-desktop
-  wtype
 )
 
 ## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
@@ -40,7 +43,12 @@ echo -e "\nInstalling ${SKY_BLUE}base-devel${RESET} and ${SKY_BLUE}archlinux-key
 
 for PKG1 in "${base[@]}"; do
   echo "Installing $PKG1 with pacman..."
-  install_package_pacman "$PKG1" "$LOG"
+  install_package_pacman "$PKG1" "$LOG" || exit $?
+done
+
+for package in "${optional_base[@]}"; do
+  install_package_pacman "$package" "$LOG" ||
+    printf '%s Optional package %s could not be installed. See %s\n' "$WARN" "$package" "$LOG" | tee -a "$LOG" >&2
 done
 
 printf "\n%.0s" {1..1}
