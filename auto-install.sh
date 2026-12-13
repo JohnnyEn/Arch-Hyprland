@@ -1,50 +1,38 @@
 #!/bin/bash
-# https://github.com/JaKooLit
 
-# Set some colors for output messages
-OK="$(tput setaf 2)[OK]$(tput sgr0)"
-ERROR="$(tput setaf 1)[ERROR]$(tput sgr0)"
-NOTE="$(tput setaf 3)[NOTE]$(tput sgr0)"
-INFO="$(tput setaf 4)[INFO]$(tput sgr0)"
-WARN="$(tput setaf 1)[WARN]$(tput sgr0)"
-CAT="$(tput setaf 6)[ACTION]$(tput sgr0)"
-MAGENTA="$(tput setaf 5)"
-ORANGE="$(tput setaf 214)"
-WARNING="$(tput setaf 1)"
-YELLOW="$(tput setaf 3)"
-GREEN="$(tput setaf 2)"
-BLUE="$(tput setaf 4)"
-SKY_BLUE="$(tput setaf 6)"
-RESET="$(tput sgr0)"
+set -e
 
-# Variables
-Distro="Arch-Hyprland"
-Github_URL="https://github.com/JaKooLit/$Distro.git"
-Distro_DIR="$HOME/$Distro"
+repo_url="https://github.com/JohnnyEn/Arch-Hyprland.git"
+install_dir="$HOME/JohnnyEn-Arch-Hyprland"
 
-printf "\n%.0s" {1..1}
+if (( EUID == 0 )) || ! command -v pacman >/dev/null 2>&1; then
+    printf 'Run this bootstrap as a regular user on an Arch-based system.\n' >&2
+    exit 1
+fi
 
-if ! command -v git &> /dev/null
-then
-    echo "${INFO} Git not found! ${SKY_BLUE}Installing Git...${RESET}"
-    if ! sudo pacman -S git --noconfirm; then
-        echo "${ERROR} Failed to install Git. Exiting."
+if ! command -v git >/dev/null 2>&1; then
+    sudo pacman -Syu --needed git
+fi
+
+if [[ -e "$install_dir" || -L "$install_dir" ]]; then
+    cd -- "$install_dir"
+    if [[ "$(git rev-parse --show-toplevel)" != "$(pwd -P)" ]]; then
+        printf 'Expected a JohnnyEn/Arch-Hyprland checkout at %s.\n' "$install_dir" >&2
         exit 1
     fi
-fi
-
-printf "\n%.0s" {1..1}
-
-if [ -d "$Distro_DIR" ]; then
-    echo "${YELLOW}$Distro_DIR exists. Updating the repository... ${RESET}"
-    cd "$Distro_DIR"
-    git stash && git pull
-    chmod +x install.sh
-    ./install.sh
+    origin=$(git config --get remote.origin.url)
+    case "${origin%.git}" in
+        https://github.com/JohnnyEn/Arch-Hyprland|git@github.com:JohnnyEn/Arch-Hyprland|ssh://git@github.com/JohnnyEn/Arch-Hyprland) ;;
+        *) printf 'Use a JohnnyEn/Arch-Hyprland checkout at %s.\n' "$install_dir" >&2; exit 1 ;;
+    esac
+    if [[ "$(git branch --show-current)" != main ]]; then
+        printf 'Run ./install.sh directly to use the current checkout at %s.\n' "$install_dir" >&2
+        exit 1
+    fi
+    git pull --no-rebase --ff-only "$repo_url" main
 else
-    echo "${MAGENTA}$Distro_DIR does not exist. Cloning the repository...${RESET}"
-    git clone --depth=1 "$Github_URL" "$Distro_DIR"
-    cd "$Distro_DIR"
-    chmod +x install.sh
-    ./install.sh
+    git clone --depth=1 --branch main "$repo_url" "$install_dir"
+    cd -- "$install_dir"
 fi
+
+exec bash ./install.sh "$@"

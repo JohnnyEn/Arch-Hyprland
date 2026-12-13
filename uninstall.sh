@@ -1,88 +1,21 @@
 #!/bin/bash
-# 💫 https://github.com/JaKooLit 💫 #
-# KooL Arch-Hyprland uninstall script #
 
-clear
+set -e
 
-# Set some colors for output messages
-OK="$(tput setaf 2)[OK]$(tput sgr0)"
-ERROR="$(tput setaf 1)[ERROR]$(tput sgr0)"
-NOTE="$(tput setaf 3)[NOTE]$(tput sgr0)"
-INFO="$(tput setaf 4)[INFO]$(tput sgr0)"
-WARN="$(tput setaf 1)[WARN]$(tput sgr0)"
-CAT="$(tput setaf 6)[ACTION]$(tput sgr0)"
-MAGENTA="$(tput setaf 5)"
-ORANGE="$(tput setaf 214)"
-WARNING="$(tput setaf 1)"
-YELLOW="$(tput setaf 3)"
-GREEN="$(tput setaf 2)"
-BLUE="$(tput setaf 4)"
-SKY_BLUE="$(tput setaf 6)"
-RESET="$(tput sgr0)"
+if (( EUID == 0 )) || [[ "${HOME:-}" != /* || "$HOME" = / ]]; then
+    printf 'Run this script from your regular user account.\n' >&2
+    exit 1
+fi
+if ! command -v whiptail >/dev/null 2>&1; then
+    printf 'Install whiptail (libnewt) to use the uninstall menu.\n' >&2
+    exit 1
+fi
 
-printf "\n%.0s" {1..2}
-echo -e "\e[35m
-	╦╔═┌─┐┌─┐╦    ╦ ╦┬ ┬┌─┐┬─┐┬  ┌─┐┌┐┌┌┬┐
-	╠╩╗│ ││ │║    ╠═╣└┬┘├─┘├┬┘│  ├─┤│││ ││ UNINSTALL
-	╩ ╩└─┘└─┘╩═╝  ╩ ╩ ┴ ┴  ┴└─┴─┘┴ ┴┘└┘─┴┘ Arch Linux
-\e[0m"
-printf "\n%.0s" {1..1}
-
-# Show welcome message using whiptail with Yes/No options
-whiptail --title "Arch-Hyprland KooL Dots Uninstall Script" --yesno \
-"Hello! This script will uninstall KooL Hyprland packages and configs.
-
-You can choose packages and directories you want to remove.
-NOTE: This will remove configs from ~/.config
-
-WARNING: After uninstallation, your system may become unstable.
-
-Shall we Proceed?" 20 80
-
-if [ $? -eq 1 ]; then
-    echo "$INFO uninstall process canceled."
+if ! whiptail --title "JohnnyEn Hyprland uninstall" --yesno \
+    "Choose packages to remove and active configurations to archive. Existing backups will be kept." 9 75; then
     exit 0
 fi
 
-# Function to remove selected packages
-remove_packages() {
-    local selected_packages_file=$1
-    while read -r package; do
-        if pacman -Qi "$package" &> /dev/null; then
-            echo "Removing package: $package"
-            if ! sudo pacman -Rs --noconfirm "$package"; then
-                echo "$ERROR Failed to remove package: $package"
-            else
-                echo "$OK Successfully removed package: $package"
-            fi
-        else
-            echo "$INFO Package ${YELLOW}$package${RESET} not found. Skipping."
-        fi
-    done < "$selected_packages_file"
-}
-
-# Function to remove selected directories
-remove_directories() {
-    local selected_dirs_file=$1
-    while read -r dir; do
-        pattern="$HOME/.config/$dir*"
-        # Loop through directories matching the pattern
-        for dir_to_remove in $pattern; do
-            if [ -d "$dir_to_remove" ]; then
-                echo "Removing directory: $dir_to_remove"
-                if ! rm -rf "$dir_to_remove"; then
-                    echo "$ERROR Failed to remove directory: $dir_to_remove"
-                else
-                    echo "$OK Successfully removed directory: $dir_to_remove"
-                fi
-            else
-                echo "$INFO Directory ${YELLOW}$dir_to_remove${RESET} not found. Skipping."
-            fi
-        done
-    done < "$selected_dirs_file"
-}
-
-# Define the list of packages to choose from (with options_command tags)
 packages=(
     "btop" "resource monitor" "off"
     "brightnessctl" "brightnessctl" "off"
@@ -110,7 +43,12 @@ packages=(
     "qt5ct" "qt5ct" "off"
     "qt6ct" "qt6ct" "off"
     "quickshell" "quickshell" "off"
-    "rofi-wayland" "rofi-wayland" "off"
+    "rofi" "application launcher" "off"
+    "rofi-wayland" "older standalone rofi-wayland package" "off"
+    "rofi-calc" "calculator plugin for rofi" "off"
+    "hyprsunset" "night light" "off"
+    "wiremix" "terminal audio mixer" "off"
+    "fzf" "fuzzy finder" "off"
     "slurp" "screenshot tool" "off"
     "swappy" "screenshot tool" "off"
     "swaync" "notification agent" "off"
@@ -153,105 +91,74 @@ directories=(
     "wlogout" "wlogout (logout menu) configuration" "off"
 )
 
-# Loop for package selection until user selects something or cancels
-while true; do
-    package_choices=$(whiptail --title "Select Packages to Uninstall" --checklist \
-    "Select the packages you want to remove\nNOTE: 'SPACEBAR' to select & 'TAB' key to change selection" 35 90 25 \
-    "${packages[@]}" 3>&1 1>&2 2>&3)
 
-    # Check if the user canceled the operation
-    if [ $? -eq 1 ]; then
-        echo "$INFO uninstall process canceled."
-        exit 0
-    fi
-
-    # If no packages are selected, ask again
-    if [[ -z "$package_choices" ]]; then
-        echo "$NOTE No packages selected. Please select at least one package."
-    else
-        echo "$package_choices" | tr -d '"' | tr ' ' '\n' > /tmp/selected_packages.txt
-        echo "Packages to remove: $package_choices"
-        break
-    fi
-done
-
-# Loop for directory selection until user selects something or cancels
-while true; do
-    dir_choices=$(whiptail --title "Select Directories to Remove" --checklist \
-    "Select the directories you want to remove\nNOTE: This will remove configs from ~/.config\n\nNOTE: 'SPACEBAR' to select & 'TAB' key to change selection" 28 90 18 \
-    "${directories[@]}" 3>&1 1>&2 2>&3)
-
-    # Check if the user canceled the operation
-    if [ $? -eq 1 ]; then
-        echo "$INFO uninstall process canceled."
-        exit 0
-    fi
-
-    # If no directories are selected, ask again
-    if [[ -z "$dir_choices" ]]; then
-        echo "$NOTE No directories selected. Please select at least one directory."
-    else
-        # Save each selected directory to a new line in the temporary file
-        echo "$dir_choices" | tr -d '"' | tr ' ' '\n' > /tmp/selected_directories.txt
-        echo "Directories to remove: $dir_choices"
-        break
-    fi
-done
-
-# First confirmation - Warning about potential instability
-if ! whiptail --title "Warning" --yesno \
-"Warning: Removing these packages and directories may cause your system to become unstable and you may not be able to recover it.\n\nAre you sure you want to proceed?" \
-10 80; then
-    echo "$INFO uninstall process canceled."
+if ! package_choices=$(whiptail --title "Select Packages to Uninstall" --checklist \
+    "Select any packages to remove." 28 85 18 "${packages[@]}" 3>&1 1>&2 2>&3); then
+    exit 0
+fi
+if ! dir_choices=$(whiptail --title "Select Configurations to Archive" --checklist \
+    "Select any active configurations to move out of ~/.config." 28 85 18 "${directories[@]}" 3>&1 1>&2 2>&3); then
     exit 0
 fi
 
-# Second confirmation - Final confirmation to proceed
-if ! whiptail --title "Final Confirmation" --yesno \
-"Are you absolutely sure you want to remove the selected packages and directories?\n\nWARNING! This action is irreversible." \
-10 80; then
-    echo "$INFO uninstall process canceled."
+declare -A package_tags=() dir_tags=()
+for ((index = 0; index < ${#packages[@]}; index += 3)); do
+    package_tags["${packages[index]}"]=1
+done
+for ((index = 0; index < ${#directories[@]}; index += 3)); do
+    dir_tags["${directories[index]}"]=1
+done
+read -r -a selected_packages <<< "${package_choices//\"/}"
+read -r -a selected_dirs <<< "${dir_choices//\"/}"
+
+config_dir="$HOME/.config"
+installed_packages=()
+for package in "${selected_packages[@]}"; do
+    if [[ -z "${package_tags[$package]:-}" ]]; then
+        printf 'Unknown package selection %s.\n' "$package" >&2
+        exit 1
+    fi
+    if pacman -Q "$package" >/dev/null 2>&1; then
+        installed_packages+=("$package")
+    fi
+done
+
+active_dirs=()
+for dir in "${selected_dirs[@]}"; do
+    if [[ -z "${dir_tags[$dir]:-}" ]]; then
+        printf 'Unknown configuration selection %s.\n' "$dir" >&2
+        exit 1
+    fi
+    if [[ -e "$config_dir/$dir" || -L "$config_dir/$dir" ]]; then
+        active_dirs+=("$dir")
+    fi
+done
+
+if (( ${#installed_packages[@]} == 0 && ${#active_dirs[@]} == 0 )); then
+    printf 'No selected packages or configurations were found.\n'
     exit 0
 fi
 
-printf "\n%.0s" {1..1}
-printf "\n%s${SKY_BLUE}Attempting to remove selected packages${RESET}\n" "${NOTE}"
-MAX_ATTEMPTS=2
-ATTEMPT=0
-while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
-    # Remove packages
-    remove_packages /tmp/selected_packages.txt
+if ! whiptail --title "Confirm uninstall" --yesno \
+    "Remove packages: ${installed_packages[*]:-(none)}\n\nArchive configurations: ${active_dirs[*]:-(none)}" 16 80; then
+    exit 0
+fi
 
-    # Check if any packages still need to be removed, retry if needed
-    MISSING_PACKAGE_COUNT=0
-    while read -r package; do
-        if pacman -Qi "$package" &> /dev/null; then
-            MISSING_PACKAGE_COUNT=$((MISSING_PACKAGE_COUNT + 1))
-        fi
-    done < /tmp/selected_packages.txt
-
-    if [ $MISSING_PACKAGE_COUNT -gt 0 ]; then
-        ATTEMPT=$((ATTEMPT + 1))
-        echo "Attempt #$ATTEMPT failed, retrying..."
-    else
-        break
+if (( ${#active_dirs[@]} )); then
+    exec {copy_lock_fd}>>"$config_dir/.hyprland-dots-copy.lock"
+    if ! flock -n "$copy_lock_fd"; then
+        printf 'Another Hyprland configuration operation is in progress.\n' >&2
+        exit 1
     fi
-done
-
-printf "\n%.0s" {1..1}
-printf "\n%s${SKY_BLUE}Attempting to remove locally installed packages${RESET}\n" "${NOTE}"
-for file in ags pokemon-colorscripts; do
-    if [ -f "/usr/local/bin/$file" ]; then
-        sudo rm "/usr/local/bin/$file"
-        echo "$file removed."
-    fi
-done
-
-printf "\n%.0s" {1..1}
-printf "\n%s${SKY_BLUE}Attempting to remove selected directories${RESET}\n" "${NOTE}"
-remove_directories /tmp/selected_directories.txt
-
-printf "\n%.0s" {1..1}
-echo -e "$MAGENTA Hyprland and related components have been uninstalled.$RESET"
-echo -e "$YELLOW It is recommended to reboot your system now.$RESET"
-printf "\n%.0s" {1..1}
+fi
+if (( ${#installed_packages[@]} )); then
+    sudo pacman -R -- "${installed_packages[@]}"
+fi
+if (( ${#active_dirs[@]} )); then
+    backup_dir=$(mktemp -d "$config_dir/hyprland-uninstall-$(date +%Y%m%d_%H%M%S)-XXXXXXXX")
+    for dir in "${active_dirs[@]}"; do
+        mv -T -- "$config_dir/$dir" "$backup_dir/$dir"
+        printf 'Archived %s in %s.\n' "$dir" "$backup_dir"
+    done
+fi
+printf 'Finished processing the selected packages and configurations.\n'

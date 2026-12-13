@@ -1,97 +1,39 @@
 #!/bin/bash
-# 💫 https://github.com/JaKooLit 💫 #
-# Final checking if packages are installed
-# NOTE: These package check are only the essentials
 
-packages=(
-  alacritty
-  awww
-  discord
-  vivaldi
-  element-desktop
-  gimp
-  remmina
-  steam
-  yazi
-  limine
-  cliphist
-  kvantum
-  rofi-wayland
-  imagemagick
-  swaync
-  wallust
-  waybar
-  wl-clipboard
-  wlogout
-  kitty
-  hypridle
-  hyprlock
-  hyprland
-)
+set -o pipefail
 
-# Local packages that should be in /usr/local/bin/
-local_pkgs_installed=(
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+cd -- "$SCRIPT_DIR/.." || exit 1
+source "$SCRIPT_DIR/Global_functions.sh"
+source "$SCRIPT_DIR/package-lists.sh"
 
-)
-
-## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
-# Determine the directory where the script is located
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-
-# Change the working directory to the parent directory of the script
-PARENT_DIR="$SCRIPT_DIR/.."
-cd "$PARENT_DIR" || { echo "${ERROR} Failed to change directory to $PARENT_DIR"; exit 1; }
-
-# Source the global functions script
-source "$(dirname "$(readlink -f "$0")")/Global_functions.sh"
-
-# Set the name of the log file to include the current date and time
 LOG="Install-Logs/00_CHECK-$(date +%d-%H%M%S)_installed.log"
-
-printf "\n%s - Final Check if all ${SKY_BLUE}Essential packages${RESET} were installed \n" "${NOTE}"
-# Initialize an empty array to hold missing packages
-missing=()
-local_missing=()
-
-# Function to check if a packages are installed using pacman
-is_installed_pacman() {
-    pacman -Qi "$1" &>/dev/null
-}
-
-# Loop through each package
-for pkg in "${packages[@]}"; do
-    # Check if the packages are installed
-    if ! is_installed_pacman "$pkg"; then
-        missing+=("$pkg")
-    fi
+required=("${bootstrap_packages[@]}" "${hyprland_packages[@]}" "${audio_packages[@]}")
+for profile in "$@"; do
+    case "$profile" in
+        dots) required+=("${dotfiles_packages[@]}" "${dotfiles_fonts[@]}") ;;
+        portals) required+=("${portal_packages[@]}") ;;
+        *) printf '%s Unknown package profile %s\n' "$ERROR" "$profile" >&2; exit 1 ;;
+    esac
 done
 
-# Check for local packages
-for pkg1 in "${local_pkgs_installed[@]}"; do
-    if ! [ -f "/usr/local/bin/$pkg1" ]; then
-        local_missing+=("$pkg1")
+missing=0
+for package in "${required[@]}"; do
+    if ! package_installed "$package"; then
+        printf '%s Missing required package %s\n' "$ERROR" "$package" | tee -a "$LOG" >&2
+        missing=1
     fi
 done
-
-# Log missing packages
-if [ ${#missing[@]} -eq 0 ] && [ ${#local_missing[@]} -eq 0 ]; then
-    echo "${OK} GREAT! All ${YELLOW}essential packages${RESET} have been successfully installed." | tee -a "$LOG"
-else
-    if [ ${#missing[@]} -ne 0 ]; then
-        echo "${WARN} The following packages are not installed and will be logged:"
-        for pkg in "${missing[@]}"; do
-            echo "${WARNING}$pkg${RESET}"
-            echo "$pkg" >> "$LOG"
-        done
-    fi
-
-    if [ ${#local_missing[@]} -ne 0 ]; then
-        echo "${WARN} The following local packages are missing from /usr/local/bin/ and will be logged:"
-        for pkg1 in "${local_missing[@]}"; do
-            echo "${WARNING}$pkg1${REST} is not installed. Can't find it in /usr/local/bin/"
-            echo "$pkg1" >> "$LOG"
-        done
-    fi
-
-    echo "${NOTE} Missing packages logged at $(date)" >> "$LOG"
+if (( missing )); then
+    exit 1
 fi
+
+if command -v Hyprland >/dev/null 2>&1; then
+    Hyprland --version 2>&1 | tee -a "$LOG"
+elif command -v hyprland >/dev/null 2>&1; then
+    hyprland --version 2>&1 | tee -a "$LOG"
+else
+    printf '%s No Hyprland executable found in PATH.\n' "$ERROR" | tee -a "$LOG" >&2
+    exit 1
+fi
+printf '%s All required packages for the selected profile are installed.\n' "$OK" | tee -a "$LOG"

@@ -28,7 +28,7 @@
 </div>
 <div align="center">
 <br>
-  <a href="https://github.com/JaKooLit/Hyprland-Dots"><kbd> <br> Hyprland-Dots repo <br> </kbd></a>&ensp;&ensp;
+  <a href="https://github.com/JohnnyEn/Hyprland-Dots"><kbd> <br> Hyprland-Dots repo <br> </kbd></a>&ensp;&ensp;
   <a href="https://www.youtube.com/playlist?list=PLDtGd5Fw5_GjXCznR0BzCJJDIQSZJRbxx"><kbd> <br> Youtube <br> </kbd></a>&ensp;&ensp;
   <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki"><kbd> <br> Wiki <br> </kbd></a>&ensp;&ensp;
   <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki/Keybinds"><kbd> <br> Keybinds <br> </kbd></a>&ensp;&ensp;
@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/49bc12b2-abaf-45de-a21c-67aacd9bb872
 
 ### 🪧🪧🪧 ANNOUNCEMENT 🪧🪧🪧
 
-- This Repo does not contain Hyprland Dots or configs! Dotfiles can be checked here [`Hyprland-Dots`](https://github.com/JaKooLit/Hyprland-Dots) . During installation, if you opt to copy pre-configured dots, it will be downloaded from that centralized repo.
+- The installer fetches a pinned commit from [JohnnyEn/Hyprland-Dots](https://github.com/JohnnyEn/Hyprland-Dots) when you select the JohnnyEn profile.
 - Hyprland-Dots use are constantly evolving / improving. you can check CHANGELOGS here [`Hyprland-Dots-Changelogs`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Changelogs)
 - Since the Hyprland-Dots are evolving, some of the screenshots maybe old
 - the wallpaper offered to be downloaded towards the end is from this [`REPO`](https://github.com/JaKooLit/Wallpaper-Bank)
@@ -97,43 +97,89 @@ https://github.com/user-attachments/assets/49bc12b2-abaf-45de-a21c-67aacd9bb872
 - If you opted to install SDDM theme, here's the [`LINK`](https://github.com/JaKooLit/simple-sddm-2) which is a modified fork of [`LINK`](https://github.com/Keyitdev/sddm-astronaut-theme)
 - If you opted to install GTK Themes, Icons, here's the [`LINK`](https://github.com/JaKooLit/GTK-themes-icons). This also includes Bibata Modern Ice cursor.
 
-#### 👀 Nvidia GPU Owners.
+#### Intel iGPU and NVIDIA MX330
 
-- By default, nvidia-dkms will be installed. and only supports GTX 900 and newer. If required to install older driver, edit the nvidia.sh in install-scripts directory
+The installer uses the system's existing graphics mode. For driver recovery on the
+MX330, see the [580xx and EnvyControl procedure](docs/nvidia-mx330.md).
 
-> [!IMPORTANT]
-> If you want to use nouveau driver, dont choose nvidia in the option. This is because the nvidia installer part, it will blacklist nouveau. Hyprland will still be installed but it will skip blacklisting nouveau.
+## Install on Arch Linux or EndeavourOS
 
-- After installation, check [`THIS`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Notes_to_remember#--for-nvidia-gpu-users)
+Clone the JohnnyEn installer and run it as your regular user.
 
-## ✨ Auto clone and install
-
-> [!CAUTION]
-> If you are using FISH SHELL, DO NOT use this function. Clone and ran install.sh instead
-
-- you can use this command to automatically clone the installer and ran the script for you
-- NOTE: `curl` package is required before running this command
-
-```bash
-sh <(curl -L https://raw.githubusercontent.com/JaKooLit/Arch-Hyprland/main/auto-install.sh)
-```
-
-## ✨ to use this script
-
-- clone this repo (latest commit only) to reduce file size download by using git. Change directory, make executable and run the script
-
-```bash
-git clone --depth=1 https://github.com/JaKooLit/Arch-Hyprland.git ~/Arch-Hyprland
-cd ~/Arch-Hyprland
-chmod +x install.sh
+`@bash
+git clone --branch main https://github.com/JohnnyEn/Arch-Hyprland.git ~/JohnnyEn-Arch-Hyprland
+cd ~/JohnnyEn-Arch-Hyprland
 ./install.sh
+`@
+
+For an automatic checkout and launch, run the JohnnyEn bootstrap from Bash.
+It installs Git with a full system update if Git is missing. It uses
+`~/JohnnyEn-Arch-Hyprland` and fast-forwards an existing checkout from the fork's
+`main` branch.
+
+`@bash
+bootstrap=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/JohnnyEn/Arch-Hyprland/main/auto-install.sh -o "$bootstrap" &&
+    bash "$bootstrap"
+`@
+
+Select the dotfiles option to install the pinned revision from `JohnnyEn/Hyprland-Dots`.
+For local development, point the installer at the root of a Git checkout containing `copy.sh`.
+
+```sh
+HYPRLAND_DOTS_DIR=/absolute/path/to/Hyprland-Dots ./install.sh
 ```
 
-### 💥 💥 UNINSTALL SCRIPT / Removal of Config Files
+The installer uses a temporary copy of the local files, including uncommitted changes.
+See `Install-Logs/` for installation and dotfiles logs.
 
-- 11 March 2025, due to popular request, created a guided `uninstall.sh` script. USE this with caution as it may render your system unstable.
-- I will not be responsible if your system breaks
-- The best still to revert to previous state of your system is via `timeshift or snapper`
+#### Package profiles
+
+The installer runs a full `pacman -Syu` transaction with its prerequisites before
+installing individual packages. The minimal profile installs Hyprland, Hypridle,
+Hyprlock and PipeWire. Desktop portals can be selected with that profile.
+
+Selecting the JohnnyEn profile adds the Hyprland and GTK portal backends and the
+dependencies used by Waybar and the shortcuts, including `hyprsunset`, `wiremix`,
+`fzf`, `rofi`, `rofi-calc` and `rsync`. The installer uses the configured
+package repositories first. Where `wallust` or `wlogout` need the AUR, it uses an
+existing yay or paru, or offers to set one up. Pacman checks compatible providers
+and reports real conflicts. The final check records the installed Hyprland version
+in `Install-Logs/00_CHECK-*_installed.log`.
+
+QuickShell, Bluetooth, Thunar and SDDM can be selected in the installer. To use
+the optional integrations, install the packages you want separately.
+
+| Feature | Package |
+| --- | --- |
+| Alternative NetworkManager tray applet | `nm-tray` |
+| Proton VPN | `proton-vpn-gtk-app` |
+| KDE Connect | `kdeconnect` |
+| Three-finger pointer back and forward gestures | `wlrctl` |
+| Personal applications | `discord`, `element-desktop`, `gimp`, `joplin-desktop`, `micro`, `novelwriter`, `remmina`, `steam`, `vivaldi`, `xmind` and `yazi` |
+
+The Arch KDE Connect package ships `/usr/bin/kdeconnectd` and the
+`org.kde.kdeconnect.service` D-Bus service. The session launches its indicator when installed.
+[Arch package file list](https://archlinux.org/packages/extra/x86_64/kdeconnect/files/)
+
+## Recovery and uninstall
+
+Use the [recovery guide](docs/recovery.md) to save the system state, restore a
+configuration backup, or reinstall a pinned revision. The installer preserves
+configuration backups on repeat runs, including Express upgrades.
+
+Run `./uninstall.sh` to select packages for removal and active configuration
+paths to archive. Use the configuration checklist on its own to keep your
+packages. The script moves selected paths into a new
+`~/.config/hyprland-uninstall-*` directory and preserves the existing backups.
+
+### Optional upstream content
+
+| Installer option | Source |
+| --- | --- |
+| GTK themes and icons | [JaKooLit/GTK-themes-icons](https://github.com/JaKooLit/GTK-themes-icons) |
+| Additional SDDM theme | [JaKooLit/simple-sddm-2](https://github.com/JaKooLit/simple-sddm-2) |
+| Additional wallpapers | [JaKooLit/Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) |
 
 #### ✨ for ZSH and OH-MY-ZSH installation
 
@@ -172,13 +218,13 @@ source ~/.zshrc
 
 #### 🔄 switching between Hyprland-git and none Hyprland-git
 
-- you can use my prepared script [`LINK`](https://github.com/JaKooLit/Arch-Hyprland/tree/main/assets/hyprland-install)
+- Manage the package variant with pacman or your AUR helper. The installer accepts a package that provides `hyprland`.
 - Readme is also there
 
 #### 🙋 👋 Having issues or questions?
 
 - for the install part, kindly open issue on this repo
-- for the Pre-configured Hyprland dots / configuration, submit issue [`here`](https://github.com/JaKooLit/Hyprland-Dots/issues)
+- for the Pre-configured Hyprland dots / configuration, submit issue [`here`](https://github.com/JohnnyEn/Hyprland-Dots/issues)
 
 #### 🔧 Proper way to re-installing a particular script from install-scripts directory
 
@@ -212,46 +258,15 @@ source ~/.zshrc
 
 - [ ] show a progress bar in downloading and compiling part when installing outside AUR or official repo
 
-#### ❗ some known issues for nvidia
-
-- reports from members of my discord, states that some users of nvidia are getting stuck on sddm login. credit to @Kenni Fix stated was
-
-```
- while in sddm press ctrl+alt+F2 or F3
-log into your account
-`lspci -nn`, find the id of your nvidia card
-`ls /dev/dri/by-path` find the matching id
-`ls -l /dev/dri/by-path` to check where the symlink points to
-)
-```
-
-- add "env = WLR_DRM_DEVICES,/dev/dri/cardX" to the ENVvariables config `~/.config/hypr/UserConfigs/ENVariables.conf` ; X being where the symlink of the gpu points to
-
-- more info from the hyprland wiki [`Hyprland Wiki Link`](https://wiki.hyprland.org/FAQ/#my-external-monitor-is-blank--doesnt-render--receives-no-signal-laptop)
-
-- reports from a member of discord for Nvidia for additional env's
-- remove # from the following env's on
-
-```
-env = GBM_BACKEND,nvidia-drm
-env = WLR_RENDERER_ALLOW_SOFTWARE,1
-```
-
 #### ❗ other known issues
 
 - [ ] If you are using this script on an Arch-Based distros like Arco linux, or cachy OS or EOS or Manjaro, make sure to install pipewire, pipewire-pulse & pipewire-audio first. Arco Linux, on some of their ISO's still shipped with pulseaudio as audio backend. You will experience getting "stuck" on installation.
-- [ ] To install pipewire and its services , `sudo pacman -S pipewire wireplumber pipewire-audio pipewire-pulse` . When prompted, remove / replace pulseaudio. After that, you can ran `./install.sh`
+- [ ] To install pipewire and its services , `sudo pacman -Syu --needed pipewire wireplumber pipewire-audio pipewire-alsa pipewire-pulse` . When prompted, remove / replace pulseaudio. After that, you can ran `./install.sh`
 - [ ] installing of cava-git on a newly installed Arch makes the install keep hanging. Switched back to cava. After booting and logged in, if cava dont work, replace it cava-git `yay -S cava-git` or `paru -S cava-git`
   > [!NOTE]
   > Auto start of Hyprland after login (no SDDM or GDM or any login managers)
 - [ ] This was disabled a few days ago. (19 May 2024). This was because some users, after they used the Distro-Hyprland scripts with other DE (gnome-wayland or plasma-wayland), if they choose to login into gnome-wayland for example, Hyprland is starting.
 - [ ] to avoid this, I disabled it. You can re-enable again by editing `~/.zprofile` . Remove all the # on the first lines
-- [ ] ROFI issues (scaling, unexplained scaling etc). This is most likely to experience if you are installing on a system where rofi is currently installed. To fix it uninstall rofi and install rofi-wayland . `sudo pacman -Rns rofi` . Install rofi-wayland with `sudo pacman -S rofi-wayland`. Rofi-wayland is compatible with x11 so no need to worry.
-
-#### 🫥 Improving performance for Older Nvidia Cards using driver 470
-
-- [`SEE HERE`](https://github.com/JaKooLit/Hyprland-Dots/discussions/123#discussion-6035205)
-
 #### 📒 Final Notes
 
 - join my discord channel [`Discord`](https://discord.gg/RZJgC7KAKm)
@@ -260,9 +275,9 @@ env = WLR_RENDERER_ALLOW_SOFTWARE,1
 #### ✍️ Contributing
 
 - As stated above, these script does not contain actual config files. These are only the installer of packages
-- If you want to contribute and/or test the Hyprland-Dotfiles (development branch), [`Hyprland-Dots-Development`](https://github.com/JaKooLit/Hyprland-Dots/tree/development)
-- Want to contribute on KooL-Hyprland-Dots Click [`HERE`](https://github.com/JaKooLit/Hyprland-Dots/blob/main/CONTRIBUTING.md) for a guide how to contribute
-- Want to contribute on This Installer? Click [`HERE`](https://github.com/JaKooLit/Arch-Hyprland/blob/main/CONTRIBUTING.md) for a guide how to contribute
+- Review active branches in [JohnnyEn/Hyprland-Dots](https://github.com/JohnnyEn/Hyprland-Dots/branches).
+- Want to contribute on KooL-Hyprland-Dots Click [`HERE`](https://github.com/JohnnyEn/Hyprland-Dots/blob/main/CONTRIBUTING.md) for a guide how to contribute
+- Want to contribute on This Installer? Click [`HERE`](https://github.com/JohnnyEn/Arch-Hyprland/blob/main/CONTRIBUTING.md) for a guide how to contribute
 
 #### 👍👍👍 Thanks and Credits!
 

@@ -34,8 +34,7 @@ LOG="Install-Logs/install-$(date +%d-%H%M%S)_quick.log"
 printf "\n%s - Installing ${SKY_BLUE}Quick Shell ${RESET} for Desktop Overview \n" "${NOTE}"
 
 for PKG1 in "${quick[@]}"; do
-  install_package "$PKG1" "$LOG"
+  install_package_pacman "$PKG1" "$LOG" || exit $?
 done
 
 printf "\n%.0s" {1..1}
-
