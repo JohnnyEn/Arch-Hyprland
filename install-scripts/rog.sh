@@ -2,13 +2,6 @@
 # 💫 https://github.com/JaKooLit 💫 #
 # Asus ROG Laptops #
 
-rog=(
-    power-profiles-daemon
-    asusctl
-    supergfxctl
-    rog-control-center
-)
-
 ## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
@@ -24,13 +17,15 @@ fi
 
 
 
+source "$SCRIPT_DIR/package-lists.sh"
+
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/install-$(date +%d-%H%M%S)_rog.log"
 
 ### Install software for Asus ROG laptops ###
 
 printf " Installing ${SKY_BLUE}ASUS ROG packages${RESET}...\n"
-for ASUS in "${rog[@]}"; do
+for ASUS in "${rog_packages[@]}"; do
 install_package  "$ASUS" "$LOG"
 done
 

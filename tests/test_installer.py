@@ -17,26 +17,82 @@ DOTS_URL = "https://github.com/JohnnyEn/Hyprland-Dots.git"
 GTK_URL = "https://github.com/JaKooLit/GTK-themes-icons.git"
 
 FAKE_COMMAND = r"""#!/bin/bash
-case "${0##*/}" in
+program="${0##*/}"
+case "$program" in
+    whiptail|pacman|yay|sudo|systemctl|makepkg)
+        printf '%s %s\n' "$program" "$*" >>"$HOME/commands.log"
+        ;;
+esac
+case "$program" in
     whiptail)
-        [[ " $* " == *" --checklist "* ]] && printf '%s\n' "$INSTALL_OPTIONS" >&2
+        if [[ " $* " == *" --checklist "* ]]; then
+            printf '%s\n' "$INSTALL_OPTIONS" >&2
+        elif [[ " $* " == *" --menu "* ]]; then
+            printf 'yay\n' >&2
+        elif [[ "$*" == *"Prepare Arch Linux"* && "$DECLINE_UPDATE" == 1 ]]; then
+            exit 1
+        fi
         ;;
     pacman)
-        [[ "$*" != "-Q pulseaudio" && "$1" != "-Qi" &&
-           ( -z "$FAIL_PACKAGE" || "$2" != "$FAIL_PACKAGE" ) ]]
-        exit $?
+        case "$1" in
+            -Q) [[ "$2" != pulseaudio && "$2" != "$COMPATIBLE_PROVIDER" ]]; exit $? ;;
+            -T)
+                if [[ -n "$FAIL_FINAL_PACKAGE" && "$2" == "$FAIL_FINAL_PACKAGE" ]]; then
+                    if [[ -f "$HOME/initial-package-check" ]]; then
+                        exit 127
+                    fi
+                    touch "$HOME/initial-package-check"
+                fi
+                [[ "$2" != "$FAIL_PACKAGE" ]] || exit 127
+                [[ -z "$COMPATIBLE_PROVIDER" || "$2" != "$COMPATIBLE_PROVIDER" ]] || exit 0
+                if [[ " $NEW_PACKAGES " == *" $2 "* ]]; then
+                    grep -Fx "$2" "$HOME/installed-packages" >/dev/null 2>&1
+                    exit $?
+                fi
+                ;;
+            -Si) [[ "$2" != wallust && "$2" != wlogout && "$2" != "$AUR_ONLY_PACKAGE" ]]; exit $? ;;
+            -Syu)
+                if [[ "$FAIL_UPDATE" == 1 ]]; then
+                    echo "simulated full upgrade failure" >&2
+                    exit 42
+                fi
+                touch "$HOME/system-updated"
+                if [[ "$HIDE_WHIPTAIL" == 1 ]]; then
+                    ln -s "$0" "$TEST_BIN/whiptail"
+                fi
+                ;;
+            -S)
+                [[ -f "$HOME/system-updated" ]] || exit 95
+                if [[ "${!#}" == "$FAIL_PACKAGE" ]]; then
+                    echo "simulated package failure: ${!#}" >&2
+                    exit 43
+                fi
+                printf '%s\n' "${!#}" >>"$HOME/installed-packages"
+                ;;
+            *) echo "Unexpected pacman call: $*" >&2; exit 96 ;;
+        esac
         ;;
     yay)
-        if [[ "$3" == "$FAIL_PACKAGE" && -n "$FAIL_PACKAGE" ]]; then
-            echo "simulated package failure: $3" >&2
+        [[ -f "$HOME/system-updated" ]] || exit 95
+        if [[ "${!#}" == "$FAIL_PACKAGE" ]]; then
+            echo "simulated package failure: ${!#}" >&2
             exit 43
         fi
+        printf '%s\n' "${!#}" >>"$HOME/installed-packages"
+        ;;
+    makepkg)
+        [[ -f "$HOME/system-updated" && -f PKGBUILD ]] || exit 95
+        ln -s "$0" "$TEST_BIN/yay"
         ;;
     sudo)
         case "$1" in
-            pacman|sed|cp) ;;
+            pacman) exec "$@" ;;
             *) echo "Unexpected sudo call: $*" >&2; exit 99 ;;
         esac
+        ;;
+    Hyprland)
+        [[ "$1" == --version ]] || exit 95
+        printf 'Hyprland 0.57.2 (fixture)\n'
         ;;
     systemctl)
         case "$1" in
@@ -142,8 +198,22 @@ def main(dots):
             "whiptail", "pacman", "yay", "sudo", "systemctl", "hostnamectl", "lspci",
             "localectl", "xdg-user-dir", "xdg-user-dirs-update", "wallust", "cp",
             "clear", "tput", "sleep", "nvim", "vim", "systemd-detect-virt", "awww", "gsettings",
+            "Hyprland", "makepkg",
         ):
             (fake_commands / name).symlink_to(fake_command.name)
+
+        system_tools = root / "system-tools"
+        system_tools.mkdir()
+        for name in (
+            "awk", "bash", "cat", "chmod", "cmp", "cut", "date", "dirname", "find", "git",
+            "grep", "groups", "gzip", "head", "install", "ln", "ls", "mkdir", "mktemp", "mv", "ps", "readlink",
+            "realpath", "rm", "sed", "sort", "stat", "stdbuf", "tail", "tar", "tee", "touch", "tr",
+            "unzip", "wc", "whoami",
+        ):
+            executable = shutil.which(name)
+            if executable is None:
+                raise SystemExit(f"The installer fixture requires {name}.")
+            (system_tools / name).symlink_to(Path(executable).resolve())
 
         dots_remote = root / "dots-remote"
         git("clone", "--quiet", "--shared", dots, dots_remote)
@@ -186,6 +256,8 @@ def main(dots):
         git("add", "theme/test.tar.gz", cwd=broken_gtk)
         git("commit", "--quiet", "-m", "Add a broken archive", cwd=broken_gtk)
 
+        aur_helper_remote = root / "aur-helper-remote"
+        init_fixture(aur_helper_remote, "PKGBUILD", "# Fixture for the mocked makepkg command\n")
         missing = root / "missing"
         debian_answer = (
             "y\n" if re.search(r"^(ID_LIKE|ID)=.*(debian|ubuntu)", Path("/etc/os-release").read_text(), re.M | re.I)
@@ -200,14 +272,16 @@ def main(dots):
                 "TMPDIR": str(temporary),
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
-                "PATH": f"{fake_commands}:{os.environ['PATH']}",
+                "PATH": f"{fake_commands}:{system_tools}",
+                "BASH_ENV": "",
                 "COPY_TUI_BACKEND": "basic",
                 "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_CONFIG_GLOBAL": "/dev/null",
                 "GIT_ALLOW_PROTOCOL": "file",
             }
 
-        def run(case, *, local=None, remote=dots_remote, gtk=None, stdin="n\n", **extra):
+        def run(case, *, local=None, remote=dots_remote, gtk=None, stdin="n\n",
+                hide_whiptail=False, hide_aur_helper=False, **extra):
             case_dir = root / case
             case_dir.mkdir()
             install_repo = case_dir / "Arch-Hyprland"
@@ -223,12 +297,29 @@ def main(dots):
             env = fixture_env(home, temporary) | {
                 "HYPRLAND_DOTS_DIR": str(local) if local is not None else "",
                 "INSTALL_OPTIONS": '"gtk_themes" "dots"' if gtk is not None else '"dots"',
-                "GIT_CONFIG_COUNT": "2",
+                "GIT_CONFIG_COUNT": "3",
                 "GIT_CONFIG_KEY_0": f"url.{remote.as_uri()}.insteadOf",
                 "GIT_CONFIG_VALUE_0": DOTS_URL,
                 "GIT_CONFIG_KEY_1": f"url.{(gtk or missing).as_uri()}.insteadOf",
                 "GIT_CONFIG_VALUE_1": GTK_URL,
+                "GIT_CONFIG_KEY_2": f"url.{aur_helper_remote.as_uri()}.insteadOf",
+                "GIT_CONFIG_VALUE_2": "https://aur.archlinux.org/yay-bin.git",
             } | extra
+            if hide_whiptail or hide_aur_helper:
+                test_bin = case_dir / "bin"
+                test_bin.mkdir()
+                excluded = {"stub"}
+                if hide_whiptail:
+                    excluded.add("whiptail")
+                    stdin = "y\n" + stdin
+                    env["HIDE_WHIPTAIL"] = "1"
+                if hide_aur_helper:
+                    excluded.add("yay")
+                for command in fake_commands.iterdir():
+                    if command.name not in excluded:
+                        (test_bin / command.name).symlink_to(fake_command)
+                env["PATH"] = f"{test_bin}:{system_tools}"
+                env["TEST_BIN"] = str(test_bin)
             result = subprocess.run(
                 ["./install.sh"], cwd=install_repo, env=env, input=stdin,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -241,12 +332,30 @@ def main(dots):
             assert not (home / "reboot-called").exists(), (case, result.stdout)
             return result, logs, home
 
-        result, logs, home = run("pinned-copy-and-gtk", stdin=answers, gtk=gtk_remote)
+        always_installed = "hyprsunset wiremix fzf rofi-calc rsync lm_sensors"
+        portal_backends = "xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland"
+        result, logs, home = run(
+            "pinned-copy-and-gtk", stdin=answers, gtk=gtk_remote,
+            NEW_PACKAGES=f"{always_installed} {portal_backends} rofi wallust wlogout quickshell",
+            COMPATIBLE_PROVIDER="rofi",
+        )
         verify("pinned-copy-and-gtk", result, 0, "Loaded & Ready")
         assert pin in logs and (home / ".config/hypr/hyprland.lua").is_file()
         assert (home / ".themes/test-theme/index.theme").read_text() == "theme archive contents"
         assert (home / ".icons/test-icon/index.theme").read_text() == "icon archive contents"
         assert "4) Update" not in result.stdout
+        assert "Hyprland 0.57.2 (fixture)" in logs
+        package_trace = (home / "commands.log").read_text()
+        installed = (home / "installed-packages").read_text().splitlines()
+        assert set((always_installed + " " + portal_backends + " wallust wlogout").split()) <= set(installed)
+        assert not {"rofi", "quickshell", "steam", "limine"} & set(installed)
+        assert "pacman -T rofi-wayland" not in package_trace
+        assert "pacman -T rofi\n" in package_trace
+        mutations = re.findall(r"^pacman -S(?: |yu )[^\n]*", package_trace, re.M)
+        assert mutations[0].startswith("pacman -Syu --needed")
+        assert sum(call.startswith("pacman -Syu ") for call in mutations) == 1
+        assert not re.search(r"^pacman -(?:R|Sy )", package_trace, re.M)
+        print("PASS full upgrade, package providers, and dependencies for the selected desktop")
 
         desktop_home = home
         desktop_waybar = desktop_home / ".config/waybar"
@@ -291,9 +400,57 @@ def main(dots):
         verify("required-package-failure", result, 43, "Required step 01-hypr-pkgs.sh failed")
         assert "simulated package failure: wallust" in logs
 
-        result, _, _ = run("optional-package-and-gtk-failure", local=local_dots, gtk=missing, FAIL_PACKAGE="joplin-desktop")
+        result, logs, home = run("failed-system-upgrade", FAIL_UPDATE="1")
+        verify("failed-system-upgrade", result, 42, "Required step pacman.sh failed")
+        trace = (home / "commands.log").read_text()
+        assert "simulated full upgrade failure" in logs and not (home / "system-updated").exists()
+        assert "pacman -S " not in trace and "yay " not in trace and "systemctl " not in trace
+
+        result, _, home = run("declined-system-upgrade", DECLINE_UPDATE="1")
+        verify("declined-system-upgrade", result, 1, "")
+        assert "pacman -S" not in (home / "commands.log").read_text()
+
+        result, _, home = run(
+            "minimal-profile-and-bootstrap-without-whiptail", INSTALL_OPTIONS="",
+            hide_whiptail=True, hide_aur_helper=True,
+            NEW_PACKAGES="hyprland hypridle hyprlock pipewire quickshell rofi xdg-desktop-portal-hyprland",
+        )
+        verify("minimal-profile-and-bootstrap-without-whiptail", result, 0, "installation completed")
+        assert set((home / "installed-packages").read_text().splitlines()) == {"hyprland", "hypridle", "hyprlock", "pipewire"}
+        assert "Select an AUR helper" not in (home / "commands.log").read_text()
+
+        result, _, home = run("minimal-profile-with-portal", INSTALL_OPTIONS='"xdph"', NEW_PACKAGES=portal_backends)
+        verify("minimal-profile-with-portal", result, 0, "installation completed")
+        assert set((home / "installed-packages").read_text().splitlines()) == set(portal_backends.split())
+
+        result, logs, home = run(
+            "selected-quickshell-and-needed-aur-helper", local=local_dots,
+            INSTALL_OPTIONS='"quickshell" "dots"', NEW_PACKAGES="wallust quickshell qt6-5compat",
+            hide_aur_helper=True, AUR_ONLY_PACKAGE="yay",
+        )
+        verify("selected-quickshell-and-needed-aur-helper", result, 0, "untracked contents")
+        assert "Building yay-bin from the AUR" in logs
+        assert set((home / "installed-packages").read_text().splitlines()) == {"wallust", "quickshell", "qt6-5compat"}
+        trace = (home / "commands.log").read_text()
+        assert trace.index("pacman -Syu ") < trace.index("makepkg -si") < trace.index("yay -S ")
+
+        result, logs, home = run("required-final-check-failure", local=local_dots, FAIL_FINAL_PACKAGE="rofi-calc")
+        verify("required-final-check-failure", result, 1, "Required step 02-Final-Check.sh failed")
+        assert "Missing required package rofi-calc" in logs and "untracked contents" not in result.stdout
+
+        hybrid_graphics = (
+            "00:02.0 VGA compatible controller [0300]: Intel Graphics [8086:1122]\n"
+            "01:00.0 3D controller [0302]: NVIDIA MX330 [10de:1d16]"
+        )
+        result, _, home = run("MX330 keeps the installed graphics setup", local=local_dots, TEST_GRAPHICS=hybrid_graphics)
+        verify("MX330 keeps the installed graphics setup", result, 0, "NVIDIA detected. Continuing with the existing graphics setup")
+        trace = (home / "commands.log").read_text()
+        assert "configure NVIDIA" not in trace and "Nouveau to be blacklisted" not in trace
+        assert "nvidia-dkms" not in trace and "nouveau" not in trace
+
+        result, _, _ = run("optional-package-and-gtk-failure", local=local_dots, gtk=missing, FAIL_PACKAGE="baobab")
         verify("optional-package-and-gtk-failure", result, 0, "Optional step gtk_themes.sh failed")
-        assert "Optional package joplin-desktop could not be installed" in result.stdout
+        assert "Optional desktop utility baobab could not be installed" in result.stdout
 
         result, logs, _ = run("gtk-extraction-failure", local=local_dots, gtk=broken_gtk)
         verify("gtk-extraction-failure", result, 0, "Optional step gtk_themes.sh failed")
@@ -372,9 +529,6 @@ def main(dots):
         (laptop_hypr / ".initial_startup_done").touch()
 
         repeat_prompts = f"1\n{debian_answer}y\ny\n2\nn\nn\nn\nn\nn\ny\n"
-        for optional in ("ags", "qs"):
-            if shutil.which(optional):
-                repeat_prompts += "n\n"
         repeat_prompts += f"y\nn\nn\n{sddm_answer}n\n" + "n\n" * 20
         copy_profile("replace Waybar and restore Lua backup", home=laptop_home, prompts=repeat_prompts,
                      TEST_CHASSIS="laptop", TEST_GRAPHICS=hybrid)

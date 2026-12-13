@@ -2,12 +2,6 @@
 # 💫 https://github.com/JaKooLit 💫 #
 # XDG-Desktop-Portals hyprland #
 
-xdg=(
-    xdg-desktop-portal-hyprland
-    xdg-desktop-portal-gtk
-    umockdev
-)
-
 ## WARNING: DO NOT EDIT BEYOND THIS LINE IF YOU DON'T KNOW WHAT YOU ARE DOING! ##
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
@@ -25,10 +19,8 @@ fi
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/install-$(date +%d-%H%M%S)_xdph.log"
 
-# XDG-DESKTOP-PORTAL-HYPRLAND
-printf "${NOTE} Installing ${SKY_BLUE}xdg-desktop-portal-hyprland${RESET}\n" 
-for xdgs in "${xdg[@]}"; do
-  install_package "$xdgs" "$LOG"
+source "$SCRIPT_DIR/package-lists.sh"
+printf '%s Installing the Hyprland and GTK portal backends.\n' "$NOTE" | tee -a "$LOG"
+for package in "${portal_packages[@]}"; do
+    install_package_pacman "$package" "$LOG" || exit $?
 done
-    
-printf "\n%.0s" {1..2}

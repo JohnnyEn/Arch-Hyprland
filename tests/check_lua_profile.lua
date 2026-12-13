@@ -44,3 +44,20 @@ for index, command in ipairs(commands) do
     if command == '"$HOME/.config/hypr/initial-boot.sh"' then first_boot = index end
 end
 assert(daemon and first_boot and daemon < first_boot)
+
+local portals, proton, kdeconnect, network, overview = 0, false, false, false, false
+for _, command in ipairs(commands) do
+    if command:match("^dbus%-update%-activation%-environment %-%-systemd") then
+        portals = portals + 1
+        assert(command:find("WAYLAND_DISPLAY", 1, true))
+        assert(command:find("XDG_CURRENT_DESKTOP", 1, true))
+    end
+    assert(not command:find("PortalHyprland.sh", 1, true))
+    assert(not command:find("xdg-desktop-portal-hyprland", 1, true))
+    assert(not command:find("kdeconnectd", 1, true))
+    proton = proton or command:match("^if command %-v protonvpn%-app ")
+    kdeconnect = kdeconnect or command:match("^if command %-v kdeconnect%-indicator ")
+    network = network or (command:match("^if command %-v nm%-tray ") and command:find("exec nm-applet --indicator", 1, true))
+    overview = overview or (command:match("^if command %-v qs ") and command:find("exec qs -c overview", 1, true))
+end
+assert(portals == 1 and proton and kdeconnect and network and overview)

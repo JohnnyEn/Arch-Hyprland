@@ -20,13 +20,10 @@ fi
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/install-$(date +%d-%H%M%S)_zsh_pokemon.log"
 
-printf "${NOTE} Removing any traces of ${SKY_BLUE}Pokemon Color Scripts${RESET}\n"
-
-# Install Pokemon Color Scripts
+# Install Pokemon Color Scripts and the terminal summary it uses.
 printf "${NOTE} Installing ${SKY_BLUE}Pokemon Color Scripts${RESET}\n"
-for pok in "pokemon-colorscripts-git"; do
-  install_package_f "$pok" "$LOG"
-done
+install_package_pacman fastfetch "$LOG"
+install_package pokemon-colorscripts-git "$LOG"
 
 printf "\n%.0s" {1..1}
 # Check if ~/.zshrc exists

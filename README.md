@@ -97,14 +97,10 @@ https://github.com/user-attachments/assets/49bc12b2-abaf-45de-a21c-67aacd9bb872
 - If you opted to install SDDM theme, here's the [`LINK`](https://github.com/JaKooLit/simple-sddm-2) which is a modified fork of [`LINK`](https://github.com/Keyitdev/sddm-astronaut-theme)
 - If you opted to install GTK Themes, Icons, here's the [`LINK`](https://github.com/JaKooLit/GTK-themes-icons). This also includes Bibata Modern Ice cursor.
 
-#### 👀 Nvidia GPU Owners.
+#### Intel iGPU and NVIDIA MX330
 
-- By default, nvidia-dkms will be installed. and only supports GTX 900 and newer. If required to install older driver, edit the nvidia.sh in install-scripts directory
-
-> [!IMPORTANT]
-> If you want to use nouveau driver, dont choose nvidia in the option. This is because the nvidia installer part, it will blacklist nouveau. Hyprland will still be installed but it will skip blacklisting nouveau.
-
-- After installation, check [`THIS`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Notes_to_remember#--for-nvidia-gpu-users)
+The installer uses the system's existing graphics mode. For driver recovery on the
+MX330, see the [580xx and EnvyControl procedure](docs/nvidia-mx330.md).
 
 ## ✨ Auto clone and install
 
@@ -138,6 +134,35 @@ HYPRLAND_DOTS_DIR=/absolute/path/to/Hyprland-Dots ./install.sh
 
 The installer uses a temporary copy of the local files, including uncommitted changes.
 See `Install-Logs/` for installation and dotfiles logs.
+
+#### Package profiles
+
+The installer runs a full `pacman -Syu` transaction with its prerequisites before
+installing individual packages. The minimal profile installs Hyprland, Hypridle,
+Hyprlock and PipeWire. Desktop portals can be selected with that profile.
+
+Selecting the JohnnyEn profile adds the Hyprland and GTK portal backends and the
+dependencies used by Waybar and the shortcuts, including `hyprsunset`, `wiremix`,
+`fzf`, `rofi`, `rofi-calc` and `rsync`. The installer uses the configured
+package repositories first. Where `wallust` or `wlogout` need the AUR, it uses an
+existing yay or paru, or offers to set one up. Pacman checks compatible providers
+and reports real conflicts. The final check records the installed Hyprland version
+in `Install-Logs/00_CHECK-*_installed.log`.
+
+QuickShell, Bluetooth, Thunar and SDDM can be selected in the installer. To use
+the optional integrations, install the packages you want separately.
+
+| Feature | Package |
+| --- | --- |
+| Alternative NetworkManager tray applet | `nm-tray` |
+| Proton VPN | `proton-vpn-gtk-app` |
+| KDE Connect | `kdeconnect` |
+| Three-finger pointer back and forward gestures | `wlrctl` |
+| Personal applications | `discord`, `element-desktop`, `gimp`, `joplin-desktop`, `micro`, `novelwriter`, `remmina`, `steam`, `vivaldi`, `xmind` and `yazi` |
+
+The Arch KDE Connect package ships `/usr/bin/kdeconnectd` and the
+`org.kde.kdeconnect.service` D-Bus service. The session launches its indicator when installed.
+[Arch package file list](https://archlinux.org/packages/extra/x86_64/kdeconnect/files/)
 
 ### 💥 💥 UNINSTALL SCRIPT / Removal of Config Files
 
@@ -222,46 +247,15 @@ source ~/.zshrc
 
 - [ ] show a progress bar in downloading and compiling part when installing outside AUR or official repo
 
-#### ❗ some known issues for nvidia
-
-- reports from members of my discord, states that some users of nvidia are getting stuck on sddm login. credit to @Kenni Fix stated was
-
-```
- while in sddm press ctrl+alt+F2 or F3
-log into your account
-`lspci -nn`, find the id of your nvidia card
-`ls /dev/dri/by-path` find the matching id
-`ls -l /dev/dri/by-path` to check where the symlink points to
-)
-```
-
-- add "env = WLR_DRM_DEVICES,/dev/dri/cardX" to the ENVvariables config `~/.config/hypr/UserConfigs/ENVariables.conf` ; X being where the symlink of the gpu points to
-
-- more info from the hyprland wiki [`Hyprland Wiki Link`](https://wiki.hyprland.org/FAQ/#my-external-monitor-is-blank--doesnt-render--receives-no-signal-laptop)
-
-- reports from a member of discord for Nvidia for additional env's
-- remove # from the following env's on
-
-```
-env = GBM_BACKEND,nvidia-drm
-env = WLR_RENDERER_ALLOW_SOFTWARE,1
-```
-
 #### ❗ other known issues
 
 - [ ] If you are using this script on an Arch-Based distros like Arco linux, or cachy OS or EOS or Manjaro, make sure to install pipewire, pipewire-pulse & pipewire-audio first. Arco Linux, on some of their ISO's still shipped with pulseaudio as audio backend. You will experience getting "stuck" on installation.
-- [ ] To install pipewire and its services , `sudo pacman -S pipewire wireplumber pipewire-audio pipewire-pulse` . When prompted, remove / replace pulseaudio. After that, you can ran `./install.sh`
+- [ ] To install pipewire and its services , `sudo pacman -Syu --needed pipewire wireplumber pipewire-audio pipewire-alsa pipewire-pulse` . When prompted, remove / replace pulseaudio. After that, you can ran `./install.sh`
 - [ ] installing of cava-git on a newly installed Arch makes the install keep hanging. Switched back to cava. After booting and logged in, if cava dont work, replace it cava-git `yay -S cava-git` or `paru -S cava-git`
   > [!NOTE]
   > Auto start of Hyprland after login (no SDDM or GDM or any login managers)
 - [ ] This was disabled a few days ago. (19 May 2024). This was because some users, after they used the Distro-Hyprland scripts with other DE (gnome-wayland or plasma-wayland), if they choose to login into gnome-wayland for example, Hyprland is starting.
 - [ ] to avoid this, I disabled it. You can re-enable again by editing `~/.zprofile` . Remove all the # on the first lines
-- [ ] ROFI issues (scaling, unexplained scaling etc). This is most likely to experience if you are installing on a system where rofi is currently installed. To fix it uninstall rofi and install rofi-wayland . `sudo pacman -Rns rofi` . Install rofi-wayland with `sudo pacman -S rofi-wayland`. Rofi-wayland is compatible with x11 so no need to worry.
-
-#### 🫥 Improving performance for Older Nvidia Cards using driver 470
-
-- [`SEE HERE`](https://github.com/JaKooLit/Hyprland-Dots/discussions/123#discussion-6035205)
-
 #### 📒 Final Notes
 
 - join my discord channel [`Discord`](https://discord.gg/RZJgC7KAKm)

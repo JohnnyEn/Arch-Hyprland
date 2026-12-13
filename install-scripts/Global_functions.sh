@@ -48,6 +48,11 @@ show_progress() {
 
 
 
+# Honour pacman's dependency metadata, including compatible replacements.
+package_installed() {
+  pacman -T "$1" >/dev/null 2>&1
+}
+
 # Run the package manager and verify the resulting package state.
 install_package_with() {
   local package="$1" log="$2" pid status
@@ -56,7 +61,7 @@ install_package_with() {
   stdbuf -oL "$@" -S --noconfirm "$package" >>"$log" 2>&1 &
   pid=$!
   show_progress "$pid" "$package"
-  if wait "$pid" && pacman -Q "$package" >/dev/null 2>&1; then
+  if wait "$pid" && package_installed "$package"; then
     printf '%s Installed %s.\n' "$OK" "$package" | tee -a "$log"
   else
     status=$?
@@ -66,8 +71,8 @@ install_package_with() {
 }
 
 install_package_pacman() {
-  if pacman -Q "$1" >/dev/null 2>&1; then
-    printf '%s %s is already installed.\n' "$INFO" "$1"
+  if package_installed "$1"; then
+    printf '%s %s is already satisfied.\n' "$INFO" "$1"
   else
     install_package_with "$1" "$2" sudo pacman
   fi
@@ -76,8 +81,10 @@ install_package_pacman() {
 ISAUR="$(command -v yay || command -v paru || true)"
 
 install_package() {
-  if pacman -Q "$1" >/dev/null 2>&1; then
-    printf '%s %s is already installed.\n' "$INFO" "$1"
+  if package_installed "$1"; then
+    printf '%s %s is already satisfied.\n' "$INFO" "$1"
+  elif pacman -Si "$1" >/dev/null 2>&1; then
+    install_package_with "$1" "$2" sudo pacman
   else
     install_package_f "$1" "$2"
   fi
@@ -89,23 +96,4 @@ install_package_f() {
     return 1
   fi
   install_package_with "$1" "$2" "$ISAUR"
-}
-
-# Function for removing packages
-uninstall_package() {
-  local pkg="$1"
-
-  # Checking if package is installed
-  if pacman -Qi "$pkg" &>/dev/null; then
-    echo -e "${NOTE} removing $pkg ..."
-    if sudo pacman -R --noconfirm "$pkg" 2>&1 | tee -a "$LOG" && ! pacman -Qi "$pkg" &>/dev/null; then
-      echo -e "\e[1A\e[K${OK} $pkg removed."
-    else
-      echo -e "\e[1A\e[K${ERROR} $pkg Removal failed. No actions required."
-      return 1
-    fi
-  else
-    echo -e "${INFO} Package $pkg not installed, skipping."
-  fi
-  return 0
 }

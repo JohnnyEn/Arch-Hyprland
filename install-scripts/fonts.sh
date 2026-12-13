@@ -6,13 +6,6 @@
 # WARNING! If you remove packages here, dotfiles may not work properly.
 # and also, ensure that packages are present in AUR and official Arch Repo
 
-fonts=(
-  noto-fonts
-  noto-fonts-emoji
-  otf-font-awesome
-  ttf-jetbrains-mono-nerd
-)
-
 optional_fonts=(
   adobe-source-code-pro-fonts
   ttf-droid 
@@ -37,6 +30,8 @@ fi
 
 
 
+source "$SCRIPT_DIR/package-lists.sh"
+
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/install-$(date +%d-%H%M%S)_fonts.log"
 
@@ -44,12 +39,12 @@ LOG="Install-Logs/install-$(date +%d-%H%M%S)_fonts.log"
 # Installation of main components
 printf "\n%s - Installing necessary ${SKY_BLUE}fonts${RESET}.... \n" "${NOTE}"
 
-for PKG1 in "${fonts[@]}"; do
-  install_package "$PKG1" "$LOG" || exit $?
+for PKG1 in "${dotfiles_fonts[@]}"; do
+  install_package_pacman "$PKG1" "$LOG" || exit $?
 done
 
 for package in "${optional_fonts[@]}"; do
-  install_package "$package" "$LOG" ||
+  install_package_pacman "$package" "$LOG" ||
     printf '%s Optional font %s could not be installed. See %s\n' "$WARN" "$package" "$LOG" | tee -a "$LOG" >&2
 done
 
