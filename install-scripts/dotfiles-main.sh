@@ -4,7 +4,7 @@ set -o pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 DOTS_URL="https://github.com/JohnnyEn/Hyprland-Dots.git"
-DOTS_COMMIT="b0884035272b50ed1fc1c0da6e03cf09c1f1b03f"
+DOTS_COMMIT="6e459312c897cfd62e023b8bc1e2756dc17517c6"
 
 log_dir="$SCRIPT_DIR/../Install-Logs"
 mkdir -p -- "$log_dir" || exit 1
