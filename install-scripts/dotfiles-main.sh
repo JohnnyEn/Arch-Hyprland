@@ -4,7 +4,7 @@ set -o pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 DOTS_URL="https://github.com/JohnnyEn/Hyprland-Dots.git"
-DOTS_COMMIT="3ca8256a0bbc4a298aa9b06e8997655132aee89c"
+DOTS_COMMIT="91e5e9a250baf64bf3b2ea29dd042caa9af49123"
 
 log_dir="$SCRIPT_DIR/../Install-Logs"
 mkdir -p -- "$log_dir" || exit 1
@@ -33,7 +33,12 @@ trap 'exit 143' TERM
 work_dir="$(cd -- "$work_dir" && pwd -P)" || fail "Could not open the temporary dotfiles directory."
 
 if [[ -n "$checkout" ]]; then
-    printf '[INFO] Using local Hyprland-Dots checkout %s\n' "$checkout" | tee -a "$LOG"
+    revision=$(git -C "$checkout" rev-parse --verify HEAD 2>/dev/null) || revision=local
+    changes=$(git -C "$checkout" status --porcelain) || fail "Could not read the local Hyprland-Dots checkout status."
+    if [[ "$revision" != local && -n "$changes" ]]; then
+        revision="$revision-dirty"
+    fi
+    printf '[INFO] Using local Hyprland-Dots checkout %s (%s)\n' "$checkout" "$revision" | tee -a "$LOG"
     # Include working tree changes and untracked files without sharing Git metadata.
     excludes=(--anchored --exclude=./.git --exclude=./.worktrees --exclude=./Copy-Logs)
     if [[ "$work_dir" == "$checkout/"* ]]; then
@@ -44,6 +49,7 @@ if [[ -n "$checkout" ]]; then
         fail "Could not copy the local Hyprland-Dots checkout."
     fi
 else
+    revision="$DOTS_COMMIT"
     printf '[INFO] Fetching Hyprland-Dots commit %s\n' "$DOTS_COMMIT" | tee -a "$LOG"
     git -C "$work_dir" init --quiet >>"$LOG" 2>&1 ||
         fail "Could not initialize the temporary dotfiles checkout."
@@ -55,5 +61,5 @@ fi
 
 cd -- "$work_dir" || fail "Could not enter the prepared dotfiles directory."
 [[ -f copy.sh && -s copy.sh && ! -L copy.sh ]] || fail "The prepared dotfiles directory has no usable copy.sh."
-HYPRLAND_DOTS_LOG="$LOG" bash ./copy.sh --no-repo-update ||
+HYPRLAND_DOTS_REVISION="$revision" HYPRLAND_DOTS_LOG="$LOG" bash ./copy.sh --no-repo-update ||
     fail "Hyprland-Dots copy.sh did not complete successfully." "$?"

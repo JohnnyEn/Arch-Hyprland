@@ -100,6 +100,12 @@ case "$program" in
             reboot) touch "$HOME/reboot-called" ;;
         esac
         ;;
+    date)
+        if [[ -n "$TEST_DATE" ]]; then
+            exec /bin/date --date "$TEST_DATE" "$@"
+        fi
+        exec /bin/date "$@"
+        ;;
     hostnamectl) echo "Chassis: ${TEST_CHASSIS:-desktop}" ;;
     lspci) echo "${TEST_GRAPHICS:-00:02.0 VGA compatible controller [0300]: Intel Graphics [8086:1122]}" ;;
     localectl) echo "X11 Layout: ${TEST_LAYOUT:-cz}" ;;
@@ -198,14 +204,14 @@ def main(dots):
             "whiptail", "pacman", "yay", "sudo", "systemctl", "hostnamectl", "lspci",
             "localectl", "xdg-user-dir", "xdg-user-dirs-update", "wallust", "cp",
             "clear", "tput", "sleep", "nvim", "vim", "systemd-detect-virt", "awww", "gsettings",
-            "Hyprland", "makepkg",
+            "Hyprland", "makepkg", "date",
         ):
             (fake_commands / name).symlink_to(fake_command.name)
 
         system_tools = root / "system-tools"
         system_tools.mkdir()
         for name in (
-            "awk", "bash", "cat", "chmod", "cmp", "cut", "date", "dirname", "find", "git",
+            "awk", "bash", "cat", "chmod", "cmp", "cut", "date", "dirname", "find", "flock", "git",
             "grep", "groups", "gzip", "head", "install", "ln", "ls", "mkdir", "mktemp", "mv", "ps", "readlink",
             "realpath", "rm", "sed", "sort", "stat", "stdbuf", "tail", "tar", "tee", "touch", "tr",
             "unzip", "wc", "whoami",
@@ -341,6 +347,7 @@ def main(dots):
         )
         verify("pinned-copy-and-gtk", result, 0, "Loaded & Ready")
         assert pin in logs and (home / ".config/hypr/hyprland.lua").is_file()
+        assert (home / ".config/hypr/.dotfiles-revision").read_text().strip() == pin
         assert (home / ".themes/test-theme/index.theme").read_text() == "theme archive contents"
         assert (home / ".icons/test-icon/index.theme").read_text() == "icon archive contents"
         assert "4) Update" not in result.stdout
@@ -481,7 +488,7 @@ def main(dots):
         git("clone", "--quiet", "--local", dots, profile_checkout)
         git("checkout", "--quiet", "--detach", pin, cwd=profile_checkout)
 
-        def copy_profile(name, *, home=None, prompts="", **extra):
+        def copy_profile(name, *, home=None, prompts="", copy_args=(), **extra):
             target = root / name
             target.mkdir()
             if home is None:
@@ -490,7 +497,7 @@ def main(dots):
             tmp = target / "tmp"
             tmp.mkdir()
             result = subprocess.run(
-                ["./copy.sh"], cwd=profile_checkout, env=fixture_env(home, tmp) | extra,
+                ["./copy.sh", *copy_args], cwd=profile_checkout, env=fixture_env(home, tmp) | extra,
                 input=prompts, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, timeout=30, start_new_session=True,
             )
@@ -530,8 +537,12 @@ def main(dots):
 
         repeat_prompts = f"1\n{debian_answer}y\ny\n2\nn\nn\nn\nn\nn\ny\n"
         repeat_prompts += f"y\nn\nn\n{sddm_answer}n\n" + "n\n" * 20
+        fixed_date = "2026-01-02 03:04:05 UTC"
+        legacy_backup = laptop_home / ".config/hypr-backup-back-up_0102_0304"
+        legacy_backup.mkdir()
+        (legacy_backup / "sentinel").write_text("older backup\n")
         copy_profile("replace Waybar and restore Lua backup", home=laptop_home, prompts=repeat_prompts,
-                     TEST_CHASSIS="laptop", TEST_GRAPHICS=hybrid)
+                     TEST_CHASSIS="laptop", TEST_GRAPHICS=hybrid, TEST_DATE=fixed_date, TZ="UTC")
         assert os.readlink(active_waybar / "config") == "configs/Custom profile"
         assert os.readlink(active_waybar / "style.css") == "style/Mine.css"
         assert (active_waybar / "config").read_text() == "custom profile\n"
@@ -539,6 +550,19 @@ def main(dots):
         assert user_config.read_text() == "-- retained user Lua settings\n"
         assert (laptop_hypr / ".initial_startup_done").is_file()
         assert len(list(laptop_home.glob(".config/waybar-backup-*"))) == 1
+
+        express_prompts = f"{debian_answer}y\ny\n2\nn\nn\nn\nn\nn\ny\n"
+        copy_profile(
+            "same-second Express run keeps all backups", home=laptop_home, prompts=express_prompts,
+            copy_args=("--express-upgrade",), TEST_CHASSIS="laptop", TEST_GRAPHICS=hybrid,
+            TEST_DATE=fixed_date, TZ="UTC",
+        )
+        hypr_backups = sorted(laptop_home.glob(".config/hypr-backup-back-up_20260102_030405-*"))
+        waybar_backups = list(laptop_home.glob(".config/waybar-backup-back-up_20260102_030405-*"))
+        assert len(hypr_backups) == len(waybar_backups) == 2
+        assert (legacy_backup / "sentinel").read_text() == "older backup\n"
+        assert all((backup / "hyprland.lua").is_file() for backup in hypr_backups)
+        assert (active_waybar / "config").read_text() == "custom profile\n"
 
         legacy_home = root / "legacy home"
         legacy_hypr = legacy_home / ".config/hypr"

@@ -28,7 +28,7 @@
 </div>
 <div align="center">
 <br>
-  <a href="https://github.com/JaKooLit/Hyprland-Dots"><kbd> <br> Hyprland-Dots repo <br> </kbd></a>&ensp;&ensp;
+  <a href="https://github.com/JohnnyEn/Hyprland-Dots"><kbd> <br> Hyprland-Dots repo <br> </kbd></a>&ensp;&ensp;
   <a href="https://www.youtube.com/playlist?list=PLDtGd5Fw5_GjXCznR0BzCJJDIQSZJRbxx"><kbd> <br> Youtube <br> </kbd></a>&ensp;&ensp;
   <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki"><kbd> <br> Wiki <br> </kbd></a>&ensp;&ensp;
   <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki/Keybinds"><kbd> <br> Keybinds <br> </kbd></a>&ensp;&ensp;
@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/49bc12b2-abaf-45de-a21c-67aacd9bb872
 
 ### 🪧🪧🪧 ANNOUNCEMENT 🪧🪧🪧
 
-- This Repo does not contain Hyprland Dots or configs! Dotfiles can be checked here [`Hyprland-Dots`](https://github.com/JaKooLit/Hyprland-Dots) . During installation, if you opt to copy pre-configured dots, it will be downloaded from that centralized repo.
+- The installer fetches a pinned commit from [JohnnyEn/Hyprland-Dots](https://github.com/JohnnyEn/Hyprland-Dots) when you select the JohnnyEn profile.
 - Hyprland-Dots use are constantly evolving / improving. you can check CHANGELOGS here [`Hyprland-Dots-Changelogs`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Changelogs)
 - Since the Hyprland-Dots are evolving, some of the screenshots maybe old
 - the wallpaper offered to be downloaded towards the end is from this [`REPO`](https://github.com/JaKooLit/Wallpaper-Bank)
@@ -102,28 +102,26 @@ https://github.com/user-attachments/assets/49bc12b2-abaf-45de-a21c-67aacd9bb872
 The installer uses the system's existing graphics mode. For driver recovery on the
 MX330, see the [580xx and EnvyControl procedure](docs/nvidia-mx330.md).
 
-## ✨ Auto clone and install
+## Install on Arch Linux or EndeavourOS
 
-> [!CAUTION]
-> If you are using FISH SHELL, DO NOT use this function. Clone and ran install.sh instead
+Clone the JohnnyEn installer and run it as your regular user.
 
-- you can use this command to automatically clone the installer and ran the script for you
-- NOTE: `curl` package is required before running this command
-
-```bash
-sh <(curl -L https://raw.githubusercontent.com/JaKooLit/Arch-Hyprland/main/auto-install.sh)
-```
-
-## ✨ to use this script
-
-- clone this repo (latest commit only) to reduce file size download by using git. Change directory, make executable and run the script
-
-```bash
-git clone --depth=1 https://github.com/JohnnyEn/Arch-Hyprland.git ~/Arch-Hyprland
-cd ~/Arch-Hyprland
-chmod +x install.sh
+`@bash
+git clone --branch main https://github.com/JohnnyEn/Arch-Hyprland.git ~/JohnnyEn-Arch-Hyprland
+cd ~/JohnnyEn-Arch-Hyprland
 ./install.sh
-```
+`@
+
+For an automatic checkout and launch, run the JohnnyEn bootstrap from Bash.
+It installs Git with a full system update if Git is missing. It uses
+`~/JohnnyEn-Arch-Hyprland` and fast-forwards an existing checkout from the fork's
+`main` branch.
+
+`@bash
+bootstrap=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/JohnnyEn/Arch-Hyprland/main/auto-install.sh -o "$bootstrap" &&
+    bash "$bootstrap"
+`@
 
 Select the dotfiles option to install the pinned revision from `JohnnyEn/Hyprland-Dots`.
 For local development, point the installer at the root of a Git checkout containing `copy.sh`.
@@ -164,11 +162,24 @@ The Arch KDE Connect package ships `/usr/bin/kdeconnectd` and the
 `org.kde.kdeconnect.service` D-Bus service. The session launches its indicator when installed.
 [Arch package file list](https://archlinux.org/packages/extra/x86_64/kdeconnect/files/)
 
-### 💥 💥 UNINSTALL SCRIPT / Removal of Config Files
+## Recovery and uninstall
 
-- 11 March 2025, due to popular request, created a guided `uninstall.sh` script. USE this with caution as it may render your system unstable.
-- I will not be responsible if your system breaks
-- The best still to revert to previous state of your system is via `timeshift or snapper`
+Use the [recovery guide](docs/recovery.md) to save the system state, restore a
+configuration backup, or reinstall a pinned revision. The installer preserves
+configuration backups on repeat runs, including Express upgrades.
+
+Run `./uninstall.sh` to select packages for removal and active configuration
+paths to archive. Use the configuration checklist on its own to keep your
+packages. The script moves selected paths into a new
+`~/.config/hyprland-uninstall-*` directory and preserves the existing backups.
+
+### Optional upstream content
+
+| Installer option | Source |
+| --- | --- |
+| GTK themes and icons | [JaKooLit/GTK-themes-icons](https://github.com/JaKooLit/GTK-themes-icons) |
+| Additional SDDM theme | [JaKooLit/simple-sddm-2](https://github.com/JaKooLit/simple-sddm-2) |
+| Additional wallpapers | [JaKooLit/Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) |
 
 #### ✨ for ZSH and OH-MY-ZSH installation
 
@@ -207,13 +218,13 @@ source ~/.zshrc
 
 #### 🔄 switching between Hyprland-git and none Hyprland-git
 
-- you can use my prepared script [`LINK`](https://github.com/JaKooLit/Arch-Hyprland/tree/main/assets/hyprland-install)
+- Manage the package variant with pacman or your AUR helper. The installer accepts a package that provides `hyprland`.
 - Readme is also there
 
 #### 🙋 👋 Having issues or questions?
 
 - for the install part, kindly open issue on this repo
-- for the Pre-configured Hyprland dots / configuration, submit issue [`here`](https://github.com/JaKooLit/Hyprland-Dots/issues)
+- for the Pre-configured Hyprland dots / configuration, submit issue [`here`](https://github.com/JohnnyEn/Hyprland-Dots/issues)
 
 #### 🔧 Proper way to re-installing a particular script from install-scripts directory
 
@@ -264,9 +275,9 @@ source ~/.zshrc
 #### ✍️ Contributing
 
 - As stated above, these script does not contain actual config files. These are only the installer of packages
-- If you want to contribute and/or test the Hyprland-Dotfiles (development branch), [`Hyprland-Dots-Development`](https://github.com/JaKooLit/Hyprland-Dots/tree/development)
-- Want to contribute on KooL-Hyprland-Dots Click [`HERE`](https://github.com/JaKooLit/Hyprland-Dots/blob/main/CONTRIBUTING.md) for a guide how to contribute
-- Want to contribute on This Installer? Click [`HERE`](https://github.com/JaKooLit/Arch-Hyprland/blob/main/CONTRIBUTING.md) for a guide how to contribute
+- Review active branches in [JohnnyEn/Hyprland-Dots](https://github.com/JohnnyEn/Hyprland-Dots/branches).
+- Want to contribute on KooL-Hyprland-Dots Click [`HERE`](https://github.com/JohnnyEn/Hyprland-Dots/blob/main/CONTRIBUTING.md) for a guide how to contribute
+- Want to contribute on This Installer? Click [`HERE`](https://github.com/JohnnyEn/Arch-Hyprland/blob/main/CONTRIBUTING.md) for a guide how to contribute
 
 #### 👍👍👍 Thanks and Credits!
 

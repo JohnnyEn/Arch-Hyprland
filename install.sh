@@ -26,6 +26,10 @@ mkdir -p Install-Logs || exit 1
 # Set the name of the log file to include the current date and time
 LOG="Install-Logs/01-Hyprland-Install-Scripts-$(date +%d-%H%M%S).log"
 
+if [[ -e .git ]] && installer_revision=$(git rev-parse --verify HEAD 2>/dev/null); then
+    printf 'Arch-Hyprland revision %s\n' "$installer_revision" >>"$LOG"
+fi
+
 # Check if running as root. If root, script will exit
 if [[ $EUID -eq 0 ]]; then
     echo "${ERROR}  This script should ${WARNING}NOT${RESET} be executed as root!! Exiting......." | tee -a "$LOG"
