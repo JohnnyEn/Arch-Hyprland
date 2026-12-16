@@ -19,7 +19,7 @@ GTK_URL = "https://github.com/JaKooLit/GTK-themes-icons.git"
 FAKE_COMMAND = r"""#!/bin/bash
 program="${0##*/}"
 case "$program" in
-    whiptail|pacman|yay|sudo|systemctl|makepkg)
+    whiptail|pacman|pacman-conf|yay|sudo|systemctl|makepkg)
         printf '%s %s\n' "$program" "$*" >>"$HOME/commands.log"
         ;;
 esac
@@ -31,6 +31,13 @@ case "$program" in
             printf 'yay\n' >&2
         elif [[ "$*" == *"Prepare Arch Linux"* && "$DECLINE_UPDATE" == 1 ]]; then
             exit 1
+        fi
+        ;;
+    pacman-conf)
+        [[ "$*" == --repo-list ]] || exit 96
+        printf 'core\nextra\n'
+        if [[ "$ENABLE_MULTILIB" != 1 || -f "$HOME/multilib-enabled" ]]; then
+            printf 'multilib\n'
         fi
         ;;
     pacman)
@@ -50,7 +57,7 @@ case "$program" in
                     exit $?
                 fi
                 ;;
-            -Si) [[ "$2" != wallust && "$2" != wlogout && "$2" != "$AUR_ONLY_PACKAGE" ]]; exit $? ;;
+            -Si) [[ " wallust wlogout alacritty-graphics joplin joplin-desktop novelwriter stably-orca-bin typora visual-studio-code-bin xmind $AUR_ONLY_PACKAGE " != *" $2 "* ]]; exit $? ;;
             -Syu)
                 if [[ "$FAIL_UPDATE" == 1 ]]; then
                     echo "simulated full upgrade failure" >&2
@@ -73,6 +80,7 @@ case "$program" in
         esac
         ;;
     yay)
+        [[ "$1" == --aur ]] || exit 97
         [[ -f "$HOME/system-updated" ]] || exit 95
         if [[ "${!#}" == "$FAIL_PACKAGE" ]]; then
             echo "simulated package failure: ${!#}" >&2
@@ -87,6 +95,11 @@ case "$program" in
     sudo)
         case "$1" in
             pacman) exec "$@" ;;
+            sed|tee)
+                [[ "$ENABLE_MULTILIB" == 1 && "${!#}" == /etc/pacman.conf ]] || exit 96
+                [[ "$1" != tee ]] || cat >"$HOME/multilib-config"
+                touch "$HOME/multilib-enabled"
+                ;;
             *) echo "Unexpected sudo call: $*" >&2; exit 99 ;;
         esac
         ;;
@@ -201,7 +214,7 @@ def main(dots):
         fake_command.write_text(FAKE_COMMAND)
         fake_command.chmod(0o755)
         for name in (
-            "whiptail", "pacman", "yay", "sudo", "systemctl", "hostnamectl", "lspci",
+            "whiptail", "pacman", "pacman-conf", "yay", "sudo", "systemctl", "hostnamectl", "lspci",
             "localectl", "xdg-user-dir", "xdg-user-dirs-update", "wallust", "cp",
             "clear", "tput", "sleep", "nvim", "vim", "systemd-detect-virt", "awww", "gsettings",
             "Hyprland", "makepkg", "date",
@@ -213,7 +226,7 @@ def main(dots):
         for name in (
             "awk", "bash", "cat", "chmod", "cmp", "cut", "date", "dirname", "find", "flock", "git",
             "grep", "groups", "gzip", "head", "install", "ln", "ls", "mkdir", "mktemp", "mv", "ps", "readlink",
-            "realpath", "rm", "sed", "sort", "stat", "stdbuf", "tail", "tar", "tee", "touch", "tr",
+            "realpath", "rm", "sed", "sort", "stat", "stdbuf", "tail", "tar", "tee", "touch", "tr", "uname",
             "unzip", "wc", "whoami",
         ):
             executable = shutil.which(name)
@@ -364,6 +377,23 @@ def main(dots):
         assert not re.search(r"^pacman -(?:R|Sy )", package_trace, re.M)
         print("PASS full upgrade, package providers, and dependencies for the selected desktop")
 
+        result, _, app_home = run(
+            "desktop-applications-and-multilib", local=local_dots, INSTALL_OPTIONS='"dots"',
+            NEW_PACKAGES="baobab fs-uae-launcher steam virtualbox proton-vpn-gtk-app alacritty-graphics joplin joplin-desktop",
+            ENABLE_MULTILIB="1",
+        )
+        verify("desktop-applications-and-multilib", result, 0, "installation completed")
+        app_trace = (app_home / "commands.log").read_text().splitlines()
+        assert "pacman -S steam" in app_trace and "pacman -S virtualbox" in app_trace
+        assert app_trace.index("pacman -Syu") < app_trace.index("pacman -S steam")
+        assert "pacman -S --noconfirm fs-uae-launcher" in app_trace
+        assert "pacman -S --noconfirm proton-vpn-gtk-app" in app_trace
+        assert "yay --aur -S alacritty-graphics" in app_trace
+        assert "yay --aur -S --noconfirm joplin" in app_trace
+        assert "yay --aur -S --noconfirm joplin-desktop" in app_trace
+        assert not any(line.startswith("yay ") and line.endswith(" fs-uae-launcher") for line in app_trace)
+        print("PASS desktop application sources, provider prompts, and multilib")
+
         desktop_home = home
         desktop_waybar = desktop_home / ".config/waybar"
         assert os.readlink(desktop_waybar / "config") == "configs/[TOP] Everforest-custom"
@@ -439,7 +469,7 @@ def main(dots):
         assert "Building yay-bin from the AUR" in logs
         assert set((home / "installed-packages").read_text().splitlines()) == {"wallust", "quickshell", "qt6-5compat"}
         trace = (home / "commands.log").read_text()
-        assert trace.index("pacman -Syu ") < trace.index("makepkg -si") < trace.index("yay -S ")
+        assert trace.index("pacman -Syu ") < trace.index("makepkg -si") < trace.index("yay --aur -S ")
 
         result, logs, home = run("required-final-check-failure", local=local_dots, FAIL_FINAL_PACKAGE="rofi-calc")
         verify("required-final-check-failure", result, 1, "Required step 02-Final-Check.sh failed")
@@ -455,9 +485,15 @@ def main(dots):
         assert "configure NVIDIA" not in trace and "Nouveau to be blacklisted" not in trace
         assert "nvidia-dkms" not in trace and "nouveau" not in trace
 
-        result, _, _ = run("optional-package-and-gtk-failure", local=local_dots, gtk=missing, FAIL_PACKAGE="baobab")
+        result, _, _ = run("optional-package-and-gtk-failure", local=local_dots, gtk=missing, FAIL_PACKAGE="btop")
         verify("optional-package-and-gtk-failure", result, 0, "Optional step gtk_themes.sh failed")
-        assert "Optional desktop utility baobab could not be installed" in result.stdout
+        assert "Optional desktop utility btop could not be installed" in result.stdout
+
+        result, _, home = run("repository-application-failure", local=local_dots, FAIL_PACKAGE="baobab")
+        verify("repository-application-failure", result, 0, "Could not install baobab (exit 43)")
+        trace = (home / "commands.log").read_text().splitlines()
+        assert "pacman -S --noconfirm baobab" in trace
+        assert not any(line.startswith("yay ") and line.endswith(" baobab") for line in trace)
 
         result, logs, _ = run("gtk-extraction-failure", local=local_dots, gtk=broken_gtk)
         verify("gtk-extraction-failure", result, 0, "Optional step gtk_themes.sh failed")

@@ -15,8 +15,6 @@ YELLOW="$(tput setaf 3)"
 BLUE="$(tput setaf 4)"
 RESET="$(tput sgr0)"
 
-ISAUR=$(command -v yay || command -v paru)
-
 printf "\n%.0s" {1..2}
 
 # List of packages to install / update
@@ -29,7 +27,7 @@ packages=(
     "hyprlang"
     "hyprland-protocols"
     "hyprland-qt-support"
-    "hyprland-qtutils"
+    "hyprland-guiutils"
     "hyprland"
     "hyprlock"
     "hypridle"
@@ -59,7 +57,7 @@ printf "\n%.0s" {1..1}
 
 # Installing packages
 for package in "${packages[@]}"; do
-    $ISAUR -S --noconfirm "$package" &>/dev/null &
+    sudo pacman -S --noconfirm "$package" &>/dev/null &
     pid=$!
     
     show_progress $pid $package

@@ -56,4 +56,44 @@ dotfiles_packages=(
 )
 
 # Utilities behind secondary Waybar actions and desktop tools.
-optional_dotfiles_packages=(baobab btop cava fastfetch gnome-system-monitor nwg-displays nwg-look nvtop)
+optional_dotfiles_packages=(btop cava fastfetch gnome-system-monitor nwg-displays nwg-look nvtop)
+
+desktop_repo_packages=(
+    amberol
+    baobab
+    blender
+    calibre
+    dosbox
+    element-desktop
+    fs-uae
+    fs-uae-launcher
+    gimp
+    htop
+    kdeconnect
+    luciole
+    mc
+    micro
+    okular
+    proton-vpn-gtk-app
+    qflipper
+    remmina
+    steam
+    virtualbox
+    vivaldi
+    vlc
+    wine
+    winetricks
+    wiremix
+    yazi
+)
+
+desktop_aur_packages=(
+    alacritty-graphics
+    joplin
+    joplin-desktop
+    novelwriter
+    stably-orca-bin
+    typora
+    visual-studio-code-bin
+    xmind
+)

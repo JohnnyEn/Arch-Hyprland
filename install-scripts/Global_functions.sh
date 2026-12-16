@@ -55,16 +55,25 @@ package_installed() {
 
 # Run the package manager and verify the resulting package state.
 install_package_with() {
-  local package="$1" log="$2" pid status
+  local package="$1" log="$2" pid status=0
   shift 2
 
-  stdbuf -oL "$@" -S --noconfirm "$package" >>"$log" 2>&1 &
-  pid=$!
-  show_progress "$pid" "$package"
-  if wait "$pid" && package_installed "$package"; then
+  if [[ "$1" == --interactive ]]; then
+    shift
+    (set -o pipefail; "$@" -S "$package" 2>&1 | tee -a "$log") || status=$?
+  else
+    stdbuf -oL "$@" -S --noconfirm "$package" >>"$log" 2>&1 &
+    pid=$!
+    show_progress "$pid" "$package"
+    wait "$pid" || status=$?
+  fi
+
+  if (( status == 0 )); then
+    package_installed "$package" || status=$?
+  fi
+  if (( status == 0 )); then
     printf '%s Installed %s.\n' "$OK" "$package" | tee -a "$log"
   else
-    status=$?
     printf '%s Could not install %s (exit %s). See %s\n' "$ERROR" "$package" "$status" "$log" | tee -a "$log" >&2
     return "$status"
   fi
@@ -74,7 +83,7 @@ install_package_pacman() {
   if package_installed "$1"; then
     printf '%s %s is already satisfied.\n' "$INFO" "$1"
   else
-    install_package_with "$1" "$2" sudo pacman
+    install_package_with "$@" sudo pacman
   fi
 }
 
@@ -84,9 +93,9 @@ install_package() {
   if package_installed "$1"; then
     printf '%s %s is already satisfied.\n' "$INFO" "$1"
   elif pacman -Si "$1" >/dev/null 2>&1; then
-    install_package_with "$1" "$2" sudo pacman
+    install_package_with "$@" sudo pacman
   else
-    install_package_f "$1" "$2"
+    install_package_f "$@"
   fi
 }
 
@@ -95,5 +104,5 @@ install_package_f() {
     printf '%s No AUR helper available to install %s. See %s\n' "$ERROR" "$1" "$2" | tee -a "$2" >&2
     return 1
   fi
-  install_package_with "$1" "$2" "$ISAUR"
+  install_package_with "$@" "$ISAUR" --aur
 }
