@@ -238,11 +238,15 @@ while true; do
     fi
 done
 
+if [[ "$dots_selected" = ON ]]; then
+    execute_script required "pacman.sh" --enable-multilib
+fi
+
 # Offer an AUR helper only when the chosen profile needs a build from the AUR.
 if ! command -v yay >/dev/null 2>&1 && ! command -v paru >/dev/null 2>&1; then
     candidates=()
     if [[ "$dots_selected" = ON ]]; then
-        candidates+=("${dotfiles_packages[@]}")
+        candidates+=("${dotfiles_packages[@]}" "${desktop_aur_packages[@]}")
     fi
     for option in "${options[@]}"; do
         case "$option" in

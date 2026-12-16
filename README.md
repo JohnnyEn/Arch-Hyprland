@@ -147,16 +147,26 @@ existing yay or paru, or offers to set one up. Pacman checks compatible provider
 and reports real conflicts. The final check records the installed Hyprland version
 in `Install-Logs/00_CHECK-*_installed.log`.
 
+The JohnnyEn profile also installs the desktop applications listed in
+[package-lists.sh](install-scripts/package-lists.sh). On stock Arch, the AUR
+supplies `alacritty-graphics`, `joplin`, `joplin-desktop`, `novelwriter`,
+`stably-orca-bin`, `typora`, `visual-studio-code-bin` and `xmind`.
+`alacritty-graphics` provides `alacritty` and can replace the standard package
+after you confirm the transaction.
+
+On x86_64, the JohnnyEn profile enables `[multilib]` for Steam if needed
+and runs a full system update to synchronize the new repository. Pacman can
+prompt for Steam's GPU drivers or VirtualBox's kernel module provider. If you
+choose `virtualbox-host-dkms`, install the headers for your kernel. Application
+installation errors are recorded in `Install-Logs/`.
+
 QuickShell, Bluetooth, Thunar and SDDM can be selected in the installer. To use
 the optional integrations, install the packages you want separately.
 
 | Feature | Package |
 | --- | --- |
 | Alternative NetworkManager tray applet | `nm-tray` |
-| Proton VPN | `proton-vpn-gtk-app` |
-| KDE Connect | `kdeconnect` |
 | Three-finger pointer back and forward gestures | `wlrctl` |
-| Personal applications | `discord`, `element-desktop`, `gimp`, `joplin-desktop`, `micro`, `novelwriter`, `remmina`, `steam`, `vivaldi`, `xmind` and `yazi` |
 
 The Arch KDE Connect package ships `/usr/bin/kdeconnectd` and the
 `org.kde.kdeconnect.service` D-Bus service. The session launches its indicator when installed.
